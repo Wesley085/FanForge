@@ -1,4 +1,4 @@
-"""CLI: python3 -m fanforge {status,set,auto,serve}
+"""CLI: python3 -m fanforge {status,set,auto,serve,url}
 
 Exit codes: 0 ok, 1 invalid input, 2 safety limit, 3 driver not loaded,
 4 permission denied.
@@ -55,6 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--port", type=int)
     sv.add_argument("--token-file")
     sv.add_argument("--web-dir", help="built web interface (default: web/dist in the repository)")
+    sv.add_argument(
+        "--no-print-token", action="store_true",
+        help="do not print the address with the token (use under a service; get it with `url`)",
+    )
+
+    ur = sub.add_parser("url", help="print the interface address with the token of a running daemon")
+    ur.add_argument("--port", type=int)
+    ur.add_argument("--token-file")
 
     args = p.parse_args(argv)
     cfg = Config.load(args.config)
@@ -73,6 +81,18 @@ def main(argv: list[str] | None = None) -> int:
             sustain_ticks=cfg.sustain_ticks,
             hot_action=cfg.hot_action,
         )
+        if args.cmd == "url":
+            port = args.port or cfg.port
+            token_file = args.token_file or cfg.token_file
+            try:
+                with open(token_file) as f:
+                    token = f.read().strip()
+            except FileNotFoundError:
+                print(t("token_missing", path=token_file), file=sys.stderr)
+                return 1
+            print(f"http://127.0.0.1:{port}/#token={token}")
+            return 0
+
         if args.cmd == "status":
             print(json.dumps(status_payload(ctl), indent=2))
             return 0
@@ -110,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
             stop = threading.Event()
             start_watchdog(ctl, cfg.poll_interval, stop)
             print(t("listening", port=cfg.port, token_file=cfg.token_file), flush=True)
-            if web_dir:
+            if web_dir and args.no_print_token:
+                print(t("token_hidden"), flush=True)
+            elif web_dir:
                 print(t("open_ui", port=cfg.port, token=token), flush=True)
             else:
                 print(t("no_ui"), flush=True)

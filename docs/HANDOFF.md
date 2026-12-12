@@ -34,12 +34,14 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 ## Current state (v0.1)
 
-- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 43 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
+- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 51 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
 - Hardware validated: see `EXPERIMENTS.md`.
 - Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
   `backup/with-docs` holds the earlier history and can be deleted.
-- Not done: the Vue UI (only `web/README.md`), a verified run of the systemd service on the real machine (the unit and installer exist, tested without root), calibrated
-  curves, DKMS/.deb, the upstream PR, Portuguese docs.
+- Done and verified on the AN515-54: daemon, `hot_action`, the Vue panel, the systemd service (including `kill -9`
+  handing the fans back to automatic).
+- Done but only tested without root: the driver-at-boot setup (DKMS + `fanforge-driver` swap with rollback).
+- Not done: calibrated curves, a `.deb` package, the upstream PR to Linuwu-Sense, Portuguese docs, a TTL for manual speeds.
 
 ## Reproducing the test environment
 
@@ -68,7 +70,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 1. Validate `hot_action=max` on real hardware and decide whether it should become the default (`ROADMAP.md`, phase 2).
 2. Calibrate at light/idle load only, or compare the same load on Windows/NitroSense.
 3. Panel extras: GPU/CPU load, presets after calibration (the basic panel is done).
-4. systemd service plus loading the driver at boot without an aggressive blacklist (DKMS or a minimal `modprobe.d`).
+4. Verify the driver-at-boot setup on the real machine (it exists and is tested without root).
 5. Investigate `platform_profile` and `battery_limiter`.
 6. PR to Linuwu-Sense adding the AN515-54 (`PR-UPSTREAM.md`).
 7. Ask for reports from other models (`CONTRIBUTING.md`).

@@ -11,7 +11,8 @@ AN515-54, Zorin OS 18, kernel 7.0.
 
 ## Hard rules (do not break)
 
-1. **Never run Linuwu-Sense's `make install`** (permanent blacklist of `acer_wmi`, service and group). Load it for the
+1. **Never run Linuwu-Sense's `make install`** (permanent blacklist of `acer_wmi`, service and group). For boot-time
+   loading use `packaging/install-driver.sh` (DKMS + rollback), run by the user with sudo. Otherwise load it for the
    session only: `sudo rmmod acer_wmi && sudo insmod linuwu_sense.ko nitro_v4=1`. Undo:
    `sudo rmmod linuwu_sense; sudo modprobe acer_wmi`.
 2. **A manual speed persists in the firmware.** Always send an explicit `0,0` back (start, exit, error). The value read
@@ -28,10 +29,11 @@ AN515-54, Zorin OS 18, kernel 7.0.
 
 ```bash
 cd daemon
-PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 43 tests, no hardware needed
+PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 51 tests, no hardware needed
 python3 -m fanforge status                                    # real read (no root)
 python3 -m fanforge --sysfs-root /fake/path status            # against a fake sysfs
 bash -n ../experiments/fan-speed-test.sh                      # syntax of the test scripts
+bash ../packaging/driver/test-fanforge-driver.sh            # driver swap/rollback, fake modprobe
 FANFORGE_LANG=pt python3 -m fanforge status                   # Portuguese messages
 ```
 
@@ -40,9 +42,10 @@ FANFORGE_LANG=pt python3 -m fanforge status                   # Portuguese messa
 - `sysfs.py`: paths and read/write; configurable root (tests).
 - `safety.py`: `FanController`: 0-100 validation, limits, `restore_auto`, watchdog, exit handlers.
 - `server.py`: local HTTP (`/api/status`, `/api/fan`, `/api/auto`), token, Host check, stable error codes.
+- `packaging/driver/`: the boot-time driver swap (`fanforge-driver` script with rollback to `acer_wmi`, its unit, `dkms.conf`), installed by `packaging/install-driver.sh`. Test the script with `bash packaging/driver/test-fanforge-driver.sh` (fake modprobe, no root). Never blacklist `acer_wmi`; the only blacklist is of `linuwu_sense`'s autoload, and the rollback must keep working.
 - `packaging/`: the systemd unit and `install.sh`/`uninstall.sh` (see `docs/INSTALL.md`). Test the installer with `DESTDIR=<tmp> ... --no-systemctl`; never run it for the user (it needs sudo). The unit must keep `ExecStopPost` (fans back to automatic) and `--no-print-token`.
 - `config.py`: optional TOML. `i18n.py`: en/pt catalog. `__main__.py`: CLI.
-- `web/`: Vue 3 + Vite + Tailwind panel, served by the daemon from `web/dist`. Build: `cd web && npm install --ignore-scripts && npm run build`. The token travels only in the URL fragment printed by `fanforge serve`; never add an endpoint that returns it.
+- `web/`: Vue 3 + Vite + Tailwind panel, served by the daemon from `web/dist`. Build: `cd web && npm install --ignore-scripts && npm run build`. The token travels only in the URL fragment printed by `fanforge serve` / `fanforge url`; never add an endpoint that returns it. It is reused for the whole boot (`make_token`), `/api/status` reports `writable`, and the UI shows read-only / session-expired states.
 - `tests/`: `unittest` plus `fakesys.py` (a fake sysfs tree). Catalog parity is tested.
 
 ## Conventions

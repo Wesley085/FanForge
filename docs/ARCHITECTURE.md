@@ -23,7 +23,8 @@
 
 ```
 GET  /api/status  -> {"coretemp_pkg":57.0,"acer_temps":[59,57,66],"requested":{"cpu":0,"gpu":0},
-                      "auto":true,"limit_c":80.0,"hard_limit_c":95.0,"driver_version":"25.701"}
+                      "auto":true,"limit_c":80.0,"hard_limit_c":95.0,"driver_version":"25.701",
+                      "writable":true}   (writable: is the X-FanForge-Token sent with the request accepted?)
 POST /api/fan     {"cpu":60,"gpu":60}   (header X-FanForge-Token)  -> status | 400 | 403 | 409 | 503
 POST /api/auto    {}                    (header X-FanForge-Token)  -> status
 ```

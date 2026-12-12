@@ -30,9 +30,18 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
 - Writes require a token (`X-FanForge-Token`), generated on every start and stored with mode `0600` in
   `/run/fanforge/token`. This stops a page open in the browser from sending commands (CSRF).
 - Input is validated: integers from 0 to 100; the request body is capped at 1 KiB.
-- **The token is never served.** `fanforge serve` prints an address with the token in the URL *fragment*
-  (`http://127.0.0.1:8765/#token=...`); the fragment is never sent to the server, logs or `Referer`, and the UI keeps
-  it in `sessionStorage` and removes it from the address bar. Without it the UI is read-only.
+- **The token is never served.** `fanforge serve` prints (and `fanforge url` shows) an address with the token in the URL
+  *fragment* (`http://127.0.0.1:8765/#token=...`); the fragment is never sent to the server, logs or `Referer`. The UI
+  removes it from the address bar and keeps it in the browser's `localStorage` for that origin, so a new tab keeps
+  working without the fragment. That trades a little exposure (the token sits in the browser profile on disk) for not
+  breaking every new tab; it is only a token for fan control on loopback and stops being valid at the next boot.
+  Without a token the UI is read-only.
+- **The token lives for the boot, not for the process.** It is created in `/run/fanforge/token` (tmpfs, mode 0600)
+  and **reused** while that file is still owned by root, private and well formed, so restarting or crashing the
+  service does not invalidate pages that are open. The unit sets `RuntimeDirectoryPreserve=yes` for that. A reboot
+  makes a new one.
+- `GET /api/status` includes `writable`: whether the token sent in `X-FanForge-Token` is accepted. It reveals only a
+  yes/no about the caller's own token, and lets the UI say "session expired" before the user tries to change anything.
 - Writes from a browser must also pass an **Origin check** (`invalid_origin`, 403).
 - Static files carry `Content-Security-Policy` (`default-src 'self'`, no framing), `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: no-referrer`; paths are resolved and confined to the web directory.
@@ -42,7 +51,10 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
 ## Driver
 
 Third-party kernel module, not audited by this project, calling low-level WMI methods. Read the code before loading
-it, use it for the current session only, and do not install it with `make install`. Details in `DRIVER.md`.
+it and do not install it with `make install`. `packaging/install-driver.sh` loads it at boot through DKMS, refuses a
+source tree that is not the tested commit (unless told otherwise), never blacklists `acer_wmi` and rolls back to it
+if the swap fails. The DKMS build runs third-party code as root: that is the trust you place in the driver either way.
+Details and the recovery steps in `DRIVER.md`.
 
 ## The service
 

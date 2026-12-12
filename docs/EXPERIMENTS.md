@@ -24,6 +24,9 @@ and [`experiments/stress-test.sh`](../experiments/stress-test.sh). Data: `experi
 | 9 | CPU stress, 12 processes (all threads), fan 100 % | Aborted: pkg 61 -> 89 C in 2 s and ~90 C sustained; ~4100 -> ~2700 MHz |
 | 10 | CPU stress, 4 processes, fan 100 % | Aborted: pkg 62 -> 92 C in 2 s, stable at 92 C; ~2700 MHz |
 | 11 | CPU stress, 2 processes, fan 100 % | Aborted: pkg 62 -> 93 C in 2 s, stable at 92 C; 3200 -> 2700 MHz |
+| 12 | `hot_action` check, phase 2 (`max`, mechanism) | PASS: with the limit exceeded, the request was refused and `fan_speed` became `100,100` |
+| 13 | `hot_action` check, phase 3 (`max`, watchdog) | PASS: pkg 58 -> 90 C in 2 s under 2 workers; the watchdog fired on the 3rd tick (~6 s) and forced `100,100` |
+| 14 | `hot_action` check, phase 1 (`auto`, control) | Script error, not a daemon bug: the test limit (74 C) came from a spiky 79 C baseline and the CPU had cooled to ~58 C, so 40 % was correctly accepted. Fixed with a fixed 30 C test limit; not yet re-run on hardware |
 
 ## Conclusions
 
@@ -43,6 +46,20 @@ and [`experiments/stress-test.sh`](../experiments/stress-test.sh). Data: `experi
   going from 40 % to 80 % changes the temperature by only 1-2 C; the thermal effect only shows under load.
 - **Open question:** 87-92 C spikes on an idle machine are high. It may be normal boost behavior for this mobile CPU in
   this chassis, but it is worth comparing against Windows/NitroSense (and checking the thermal paste) before concluding.
+
+## `hot_action` check (2026-12-12)
+
+`experiments/hot-action-test.py` drives the daemon's own `FanController` on the real sysfs with an artificially low
+limit, so the "too hot" reaction can be exercised without a heavy load. Result of the first run (rows 12-14):
+
+- **Mechanism (`max`)** works: a manual request while hot is refused and the fans go to 100 %.
+- **Watchdog (`max`)** works: under a 2-process load the CPU went 58 -> 90 C in 2 s, the watchdog fired after three
+  ticks (~6 s, as designed) and forced 100 %. The script then stopped the load and returned the fans to automatic.
+- **Control (`auto`)** failed because of the script, not the daemon (see row 14). The script now uses a fixed 30 C
+  limit for phases 1-2. Re-run it to close this item.
+- **Not measured:** what the fans sounded like in each phase (the RPM is fake, so listening is the only real
+  confirmation), and what the BIOS automatic mode does at ~90 C. Both are needed before considering `max` as the
+  default; `auto` stays the default for now.
 
 ## Experiment 7 data (summary)
 

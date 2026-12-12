@@ -1,14 +1,14 @@
-# EXEMPLO — NÃO instalado automaticamente. Revise antes de copiar para /etc/systemd/system/.
-# Pré-requisito: o módulo linuwu_sense já carregado (ver docs/DRIVER.md).
+# EXAMPLE: not installed automatically. Review before copying to /etc/systemd/system/.
+# Prerequisite: the linuwu_sense module is already loaded (see docs/DRIVER.md).
 [Unit]
-Description=fanforge (controle de ventoinhas Acer Nitro)
+Description=FanForge (Acer Nitro fan control)
 After=multi-user.target
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/fanforge/daemon
 ExecStart=/usr/bin/python3 -m fanforge serve --token-file /run/fanforge/token
-# A velocidade manual persiste no firmware: garante o automático ao parar, mesmo em falha.
+# A manual speed persists in the firmware: make sure we return to automatic on stop, even on failure.
 ExecStopPost=/usr/bin/python3 -m fanforge auto
 Restart=on-failure
 RuntimeDirectory=fanforge

@@ -1,10 +1,10 @@
-# EXEMPLO — NÃO instalado. Decisão aberta (docs/ROADMAP.md, fase 4).
-# O `make install` do Linuwu-Sense cria um "blacklist acer_wmi" global e permanente;
-# preferimos evitar isso. Opção a avaliar (DKMS + opções do módulo):
+# EXAMPLE: not installed. Open decision (see the roadmap, installation phase).
+# Linuwu-Sense's `make install` creates a global, permanent "blacklist acer_wmi";
+# we would rather avoid that. Option to evaluate (DKMS + module options):
 #
 #   /etc/modprobe.d/linuwu_sense.conf
 #   options linuwu_sense nitro_v4=1
 #
-# Como o linuwu_sense substitui o acer_wmi, os dois não podem coexistir carregados;
-# a ordem de carga precisa ser resolvida (unit systemd com rmmod/insmod, ou DKMS com
-# softdep). Testar com cuidado: um boot sem ventoinha controlável não é ideal.
+# Because linuwu_sense replaces acer_wmi, both cannot be loaded at once; the load order
+# has to be solved (a systemd unit doing rmmod/insmod, or DKMS with a softdep).
+# Test carefully: booting without controllable fans is not ideal.

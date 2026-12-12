@@ -137,7 +137,7 @@ Tests use a fake sysfs tree in a temporary directory (`tests/fakesys.py`).
 daemon/fanforge/   sysfs access, safety rules, HTTP API, CLI, config, i18n
 daemon/tests/      unit tests with a fake sysfs
 experiments/       fan-speed and stress test scripts, and the recorded runs
-packaging/         example systemd unit and modprobe config (not installed)
+packaging/         systemd unit and installer (see docs/INSTALL.md), modprobe example
 web/               Vue interface (built into web/dist)
 branding/          logo and icon sources; `python3 branding/make_icons.py` regenerates them
 ```
@@ -151,6 +151,7 @@ unedited output and are in Portuguese.
 - [Architecture](docs/ARCHITECTURE.md): components, API, safety flow
 - [Security](docs/SECURITY.md): thermal and API safety rules
 - [Driver setup](docs/DRIVER.md): building and loading Linuwu-Sense without `make install`
+- [Installing as a service](docs/INSTALL.md): systemd unit, installer, uninstall
 - [Reference hardware](docs/HARDWARE-AN515-54.md): the AN515-54 and its sysfs interface
 - [Experiments](docs/EXPERIMENTS.md): what was measured and what it means
 - [Roadmap](docs/ROADMAP.md) and [upstream PR draft](docs/PR-UPSTREAM.md)

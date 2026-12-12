@@ -136,7 +136,7 @@ Os testes usam uma árvore sysfs falsa num diretório temporário (`tests/fakesy
 daemon/fanforge/   acesso ao sysfs, regras de segurança, API HTTP, CLI, config, i18n
 daemon/tests/      testes unitários com sysfs falso
 experiments/       scripts de teste de velocidade e de estresse, e as execuções registradas
-packaging/         exemplos de unit systemd e modprobe (não instalados)
+packaging/         unit systemd e instalador (veja docs/INSTALL.md), exemplo de modprobe
 web/               interface Vue (gerada em web/dist)
 branding/          fontes do logo e dos ícones; `python3 branding/make_icons.py` os regenera
 ```
@@ -152,6 +152,7 @@ A documentação técnica está em inglês:
 - [Arquitetura](docs/ARCHITECTURE.md): componentes, API, fluxo de segurança
 - [Segurança](docs/SECURITY.md): regras de segurança térmica e da API
 - [Driver](docs/DRIVER.md): compilar e carregar o Linuwu-Sense sem `make install`
+- [Instalar como serviço](docs/INSTALL.md): unit systemd, instalador, desinstalação
 - [Hardware de referência](docs/HARDWARE-AN515-54.md): o AN515-54 e sua interface sysfs
 - [Experimentos](docs/EXPERIMENTS.md): o que foi medido e o que significa
 - [Roadmap](docs/ROADMAP.md) e [rascunho do PR upstream](docs/PR-UPSTREAM.md)

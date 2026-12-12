@@ -1,0 +1,21 @@
+== Teste de estresse sáb 12 dez 2026 14:16:28 -03 | Nitro AN515-54 | kernel 7.0.0-44-generic ==
+carga: 2 processos | 60 s por degrau | limites: 90 C sustentado / 97 C duro
+Anote de ouvido: o ruído em cada degrau, e se ficou desconfortável.
+-- esfriando (fans 100%, sem carga) até pkg <= 62 C --
+   ok em 6s (pkg=62 C)
+-- degrau 100,100: carga ligada por 60s --
+  100,100 t=2s | pkg=93C acer=92/57/68C | 3210 MHz
+  100,100 t=4s | pkg=92C acer=92/58/66C | 2798 MHz
+  100,100 t=6s | pkg=92C acer=91/58/68C | 2728 MHz
+  [ABORTADO] degrau 100,100: pkg=92C (sustentado=3 amostras; duro=97C)
+-- teste ENCERRADO: o degrau anterior abortou (não vamos esquentar mais) --
+Teste concluído.
+[fim] carga parada; esfriando 15 s com fans em 100%...
+[fim] devolvido ao automático -> fan_speed=0,0
+CSV: experiments/estresse-20261212-141628.csv
+
+| Degrau (CPU,GPU) | Amostras | pkg mediana (últ. 20 s) | pkg máx | MHz mediana | Resultado |
+|---|---|---|---|---|---|
+| 100,100 | 3 | 92 °C | 93 °C | 2645 | ⚠️ ABORTADO |
+
+Leitura: pkg menor com MHz maior = melhor refrigeração. MHz caindo com pkg alto = throttling.

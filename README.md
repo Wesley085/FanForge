@@ -103,7 +103,8 @@ with mode `0600`). Errors are JSON: `{"error": "<code>", "message": "<text>"}`.
   even when idle. Limits therefore use a **median of 3 readings**, and the watchdog needs the
   temperature to stay above the limit for ~6 s.
 - Above **80 °C** (stable) manual speeds are refused and the fans return to automatic;
-  above **95 °C** it intervenes immediately. Both are configurable.
+  above **95 °C** it intervenes immediately. Both are configurable, and `--hot-action max` forces 100 % instead
+  of returning to automatic (useful for heavy loads).
 - Automatic (`0,0`) is always allowed and is sent explicitly on start and on exit.
 - The API listens on loopback only, validates the `Host` header and requires a token for writes.
 - Never trust the RPM or the value read back from `fan_speed` on this model.

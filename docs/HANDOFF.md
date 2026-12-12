@@ -34,7 +34,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 ## Current state (v0.1)
 
-- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 27 tests pass without hardware.
+- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 33 tests pass without hardware.
 - Hardware validated: see `EXPERIMENTS.md`.
 - Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
   `backup/with-docs` holds the earlier history and can be deleted.
@@ -65,7 +65,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 ## Suggested next steps
 
-1. Decide the watchdog behavior under heavy load (`ROADMAP.md`, phase 2).
+1. Validate `hot_action=max` on real hardware and decide whether it should become the default (`ROADMAP.md`, phase 2).
 2. Calibrate at light/idle load only, or compare the same load on Windows/NitroSense.
 3. Scaffold the Vue UI against `/api/status` (English with Portuguese translation, translating by error `code`).
 4. systemd service plus loading the driver at boot without an aggressive blacklist (DKMS or a minimal `modprobe.d`).

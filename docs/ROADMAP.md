@@ -18,10 +18,12 @@ Legend: [x] done, [ ] pending, (?) open decision
 - (?) **How to calibrate curves then**: (a) minimal load (`WORKERS=1`), perhaps the only one that does not saturate;
   (b) calibrate only at light/idle load (quiet focus) with long samples; (c) run the same load on
   Windows/NitroSense; (d) hardware maintenance (thermal paste, cleaning) and repeat
-- (?) **Thermal limit vs. heavy load:** at full load and fan 100 % the CPU sits at ~90 C. The current watchdog
-  (>= 80 C for ~6 s -> automatic) will fire in games and builds, overriding a manual choice. Alternatives:
-  (a) when hot, **ramp up to 100 %** instead of going to automatic; (b) the limit only forbids speeds *below* a floor
-  computed from the temperature (a curve with hysteresis); (c) keep automatic as a fallback only at the hard limit
+- [x] **Thermal limit vs. heavy load:** at full load and fan 100 % the CPU sits at ~90 C, so the original watchdog
+  (>= 80 C for ~6 s -> automatic) would fire in games and builds. Implemented as the `hot_action` option:
+  `auto` (default, unchanged) or `max` (force 100 % and keep it, no flapping); the hard limit always returns to
+  automatic.
+- (?) Make `max` the default? Needs a check on real hardware first (what the BIOS automatic mode actually does at
+  ~90 C), plus an optional hysteresis curve (restore the user's speed once the CPU cools)
 - [ ] Understand the 87-92 C spikes at idle (compare with Windows/NitroSense; thermal paste)
 - [ ] GPU (nvidia) stress and combined load
 - [ ] Speeds below 40 % and behavior across suspend/hibernate

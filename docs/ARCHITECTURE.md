@@ -15,7 +15,7 @@
 | `sysfs.py` | Locates `nitro_sense/fan_speed`, the driver's hwmon and `coretemp`; reads temperatures; writes `CPU,GPU`. The root path is configurable, so it is testable without hardware. Raises `DriverNotLoaded` when the module is absent. |
 | `safety.py` | `FanController`: the single write path (`set_fans`), validates 0-100, applies the limits, `restore_auto`, `watchdog_tick`, exit handlers. Tracks the **requested** state. |
 | `server.py` | `ThreadingHTTPServer` on loopback; `GET /api/status`, `POST /api/fan`, `POST /api/auto`; token and `Host` check; watchdog thread. |
-| `config.py` | Options from an optional TOML file (`limit_c`, `hard_limit_c`, `sustain_ticks`, `port`, `poll_interval`, `token_file`, `sysfs_root`). |
+| `config.py` | Options from an optional TOML file (`limit_c`, `hard_limit_c`, `sustain_ticks`, `hot_action`, `port`, `poll_interval`, `token_file`, `sysfs_root`). |
 | `i18n.py` | English/Portuguese message catalog (`FANFORGE_LANG`, then the locale). |
 | `__main__.py` | CLI: `status`, `set`, `auto`, `serve`. Exit codes: 0 ok, 1 invalid input, 2 safety limit, 3 driver not loaded, 4 permission denied. |
 
@@ -38,9 +38,10 @@ There is deliberately **no RPM field**.
 ```
 start -> write 0,0 -> serve -> set_fans(cpu, gpu)
                                 |- validate 0-100
-                                |- median of 3 coretemp readings >= limit?  yes -> 0,0 + 409
+                                |- median of 3 coretemp readings >= limit?  yes -> 0,0 (or 100,100 with hot_action=max) + 409
                                 '- write cpu,gpu ; requested = (cpu, gpu)
-watchdog (every 2 s): manual and (coretemp >= limit for 3 ticks in a row OR >= hard limit 95 C)? -> 0,0
+watchdog (every 2 s): manual and coretemp >= limit for 3 ticks in a row? -> 0,0 (hot_action=auto) or 100,100 (hot_action=max, kept)
+                       coretemp >= hard limit 95 C in one sample? -> 0,0
 exit / SIGINT / SIGTERM -> 0,0
 ```
 

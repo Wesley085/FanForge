@@ -17,7 +17,7 @@ AN515-54, Zorin OS 18, kernel 7.0.
 2. **A manual speed persists in the firmware.** Always send an explicit `0,0` back (start, exit, error). The value read
    from `fan_speed` is NOT the real state.
 3. **Limit:** refuse manual speeds and return to automatic if the **stable** `coretemp_pkg` (median of 3) is `>= 80 C`;
-   the watchdog needs ~6 s sustained or `>= 95 C`. **Never use an instantaneous sample**: turbo spikes to 90 C on an
+   the watchdog needs ~6 s sustained or `>= 95 C`. What happens when hot is the `hot_action` option (`auto` default, or `max` = force 100 %); the hard limit always returns to automatic. **Never use an instantaneous sample**: turbo spikes to 90 C on an
    idle machine are normal. Automatic (`0,0`) is always allowed.
 4. **Do not use RPM** (`fan1_input`/`fan2_input` are fake on this model). Use temperature plus the requested value.
 5. Ask for confirmation before stress tests or low speeds (< 40 %). For hardware write tests, start at 100 % (the safe
@@ -28,7 +28,7 @@ AN515-54, Zorin OS 18, kernel 7.0.
 
 ```bash
 cd daemon
-PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 27 tests, no hardware needed
+PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 33 tests, no hardware needed
 python3 -m fanforge status                                    # real read (no root)
 python3 -m fanforge --sysfs-root /fake/path status            # against a fake sysfs
 bash -n ../experiments/fan-speed-test.sh                      # syntax of the test scripts

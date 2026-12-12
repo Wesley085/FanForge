@@ -102,7 +102,8 @@ Escritas exigem o cabeçalho `X-FanForge-Token` (o token é gravado em `/run/fan
   com o notebook parado. Por isso os limites usam a **mediana de 3 leituras**, e o watchdog exige que a
   temperatura fique acima do limite por ~6 s.
 - Acima de **80 °C** (estável) as velocidades manuais são recusadas e as fans voltam ao automático;
-  acima de **95 °C** ele intervém na hora. Os dois valores são configuráveis.
+  acima de **95 °C** ele intervém na hora. Os dois valores são configuráveis, e `--hot-action max` força 100 %
+  em vez de voltar ao automático (útil em cargas pesadas).
 - O automático (`0,0`) é sempre permitido e é enviado explicitamente ao iniciar e ao sair.
 - A API escuta só em loopback, valida o cabeçalho `Host` e exige token para escrever.
 - Neste modelo, nunca confie no RPM nem no valor lido de volta de `fan_speed`.

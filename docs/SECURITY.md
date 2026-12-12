@@ -9,6 +9,10 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
    single-sample spikes to ~90 C even when idle (turbo; see `EXPERIMENTS.md`, experiment 8). The watchdog (2 s) returns
    to automatic if the temperature stays `>= 80 C` for **3 consecutive ticks (~6 s)**, or immediately above the
    **hard limit of 95 C**. Options `limit_c`, `hard_limit_c` and `sustain_ticks` are set in the TOML file.
+   **`hot_action`** chooses the reaction to a sustained limit breach: `auto` (default) returns to automatic;
+   `max` forces 100 % and keeps it there instead of flapping, which suits heavy loads where the CPU sits near the
+   limit even at full fan speed. The hard limit always returns to automatic (the last resort is the BIOS). CLI:
+   `--hot-action {auto,max}`.
 2. **Automatic is always allowed**: `0,0` is never blocked.
 3. **Explicit automatic on start and on exit** (`atexit`, SIGINT, SIGTERM). Reason: a manual speed **persists in the
    firmware**, even after the module is unloaded or the daemon dies.

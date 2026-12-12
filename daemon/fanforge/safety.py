@@ -1,17 +1,18 @@
-"""Regras de segurança. Ver docs/SEGURANCA.md.
+"""Safety rules. See docs/SECURITY.md.
 
-Regras duras:
-  0. A temperatura do CPU é EM RAJADAS (turbo): picos de 1 amostra a 90 °C com
-     a máquina quase parada são normais (docs/EXPERIMENTOS.md). Por isso o limite
-     usa a MEDIANA de 3 leituras (set_fans) e temperatura SUSTENTADA (watchdog),
-     com um limite duro mais alto para emergência.
-  1. A velocidade manual fica gravada no FIRMWARE (sobrevive a rmmod e reboot
-     do módulo). Por isso o controlador envia "0,0" explícito ao iniciar e ao
-     sair (atexit + SIGINT/SIGTERM).
-  2. Se a temperatura estável do coretemp >= limit_c, recusa velocidades manuais e
-     volta ao automático; se passar de hard_limit_c, intervém na hora.
-  3. Todas as escritas passam por `FanController.set_fans`, que valida 0-100.
-  4. O valor lido de `fan_speed` não é confiável; o estado "pedido" é guardado aqui.
+Hard rules:
+  0. CPU temperature comes in bursts (turbo): single-sample spikes to ~90 C while
+     the machine is nearly idle are normal. So the limit uses the MEDIAN of 3
+     readings (set_fans) and SUSTAINED temperature (watchdog), plus a higher
+     hard limit for emergencies.
+  1. A manual fan speed is stored in the FIRMWARE and survives module unload.
+     So the controller sends an explicit "0,0" on start and on exit
+     (atexit + SIGINT/SIGTERM).
+  2. If the stable coretemp reading is >= limit_c, manual speeds are refused and
+     the fans go back to automatic; above hard_limit_c it intervenes at once.
+  3. Every write goes through `FanController.set_fans`, which validates 0-100.
+  4. The value read back from `fan_speed` is not reliable, so the requested
+     state is tracked here.
 """
 
 from __future__ import annotations
@@ -23,11 +24,12 @@ import threading
 import time
 from dataclasses import dataclass
 
+from .i18n import t
 from .sysfs import Sysfs
 
 DEFAULT_LIMIT_C = 80.0
-DEFAULT_HARD_LIMIT_C = 95.0  # crit do AN515-54 = 100 °C
-DEFAULT_SUSTAIN_TICKS = 3  # ticks do watchdog (~6 s) acima do limite
+DEFAULT_HARD_LIMIT_C = 95.0  # the AN515-54 CPU reports crit = 100 C
+DEFAULT_SUSTAIN_TICKS = 3  # watchdog ticks (~6 s) above the limit
 
 
 class SafetyError(RuntimeError):
@@ -36,9 +38,9 @@ class SafetyError(RuntimeError):
 
 def _validate(name: str, value) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} deve ser inteiro de 0 a 100, recebido {value!r}")
+        raise ValueError(t("not_an_int", name=name, value=value))
     if not 0 <= value <= 100:
-        raise ValueError(f"{name} fora da faixa 0-100: {value}")
+        raise ValueError(t("out_of_range", name=name, value=value))
     return value
 
 
@@ -71,9 +73,9 @@ class FanController:
         self._lock = threading.Lock()
         self._installed = False
 
-    # --- ciclo de vida --------------------------------------------------
+    # --- lifecycle ------------------------------------------------------
     def start(self, install_handlers: bool = True) -> None:
-        """Limpa qualquer velocidade manual herdada e registra a limpeza na saída."""
+        """Clear any inherited manual speed and register cleanup on exit."""
         self.restore_auto()
         if install_handlers and not self._installed:
             atexit.register(self._safe_restore)
@@ -88,10 +90,10 @@ class FanController:
     def _safe_restore(self) -> None:
         try:
             self.restore_auto()
-        except Exception:  # na saída não pode lançar
+        except Exception:  # must never raise during shutdown
             pass
 
-    # --- operações ------------------------------------------------------
+    # --- operations -----------------------------------------------------
     def restore_auto(self) -> None:
         with self._lock:
             self.sysfs.write_fan_speed(0, 0)
@@ -106,16 +108,13 @@ class FanController:
         pkg = self._stable_pkg()
         if pkg is not None and pkg >= self.limit_c:
             self.restore_auto()
-            raise SafetyError(
-                f"coretemp_pkg≈{pkg:.0f}°C (mediana) >= limite {self.limit_c:.0f}°C: "
-                "mantido no automático"
-            )
+            raise SafetyError(t("too_hot", temp=pkg, limit=self.limit_c))
         with self._lock:
             self.sysfs.write_fan_speed(cpu, gpu)
             self.requested = Requested(cpu, gpu)
 
     def _stable_pkg(self) -> float | None:
-        """Mediana de 3 leituras: ignora picos de turbo de uma única amostra."""
+        """Median of 3 readings: ignores single-sample turbo spikes."""
         vals = []
         for i in range(3):
             if i:
@@ -126,10 +125,10 @@ class FanController:
         return statistics.median(vals) if vals else None
 
     def watchdog_tick(self) -> bool:
-        """Chame periodicamente (~2 s). Retorna True se voltou ao automático.
+        """Call periodically (~2 s). Returns True if it reverted to automatic.
 
-        Intervém se (a) pkg >= hard_limit_c numa amostra, ou (b) pkg >= limit_c
-        por `sustain_ticks` ticks seguidos. Picos isolados são ignorados.
+        Intervenes if (a) pkg >= hard_limit_c in one sample, or (b) pkg >= limit_c
+        for `sustain_ticks` consecutive ticks. Isolated spikes are ignored.
         """
         if self.requested.is_auto:
             self._streak = 0

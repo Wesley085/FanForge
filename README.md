@@ -8,6 +8,11 @@ Fan control and monitoring for **Acer Nitro** laptops on Linux — an open-sourc
 
 English | [Português (pt-BR)](README.pt-BR.md)
 
+<p align="center">
+  <img src="docs/img/panel.png" alt="The FanForge web panel: CPU temperature gauge, fan mode and custom speed controls, temperature history" width="820">
+</p>
+<p align="center"><sub>The web panel (sample data).</sub></p>
+
 > **Status: experimental (v0.1).** Validated on a single model, the **Nitro AN515-54**
 > (Zorin OS 18, kernel 7.0). Use at your own risk.
 

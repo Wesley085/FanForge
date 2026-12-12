@@ -8,6 +8,11 @@ Controle de ventoinhas e monitoramento para notebooks **Acer Nitro** no Linux �
 
 [English](README.md) | Português (pt-BR)
 
+<p align="center">
+  <img src="docs/img/panel.png" alt="O painel web do FanForge: medidor de temperatura da CPU, modo e velocidade das fans, histórico de temperatura" width="820">
+</p>
+<p align="center"><sub>O painel web (dados de exemplo).</sub></p>
+
 > **Status: experimental (v0.1).** Validado em um único modelo, o **Nitro AN515-54**
 > (Zorin OS 18, kernel 7.0). Use por sua conta e risco.
 

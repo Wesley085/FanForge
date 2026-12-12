@@ -25,6 +25,11 @@ MESSAGES: dict[str, dict[str, str]] = {
             "coretemp_pkg ~{temp:.0f}C (median) >= limit {limit:.0f}C: "
             "staying in automatic mode"
         ),
+        "too_hot_max": (
+            "coretemp_pkg ~{temp:.0f}C (median) >= limit {limit:.0f}C: "
+            "fans forced to 100%"
+        ),
+        "invalid_hot_action": "hot_action must be 'auto' or 'max', got {value!r}",
         "invalid_host": "invalid host",
         "invalid_token": "invalid token",
         "not_found": "not found",
@@ -52,6 +57,11 @@ MESSAGES: dict[str, dict[str, str]] = {
             "coretemp_pkg ~{temp:.0f}°C (mediana) >= limite {limit:.0f}°C: "
             "mantido no automático"
         ),
+        "too_hot_max": (
+            "coretemp_pkg ~{temp:.0f}°C (mediana) >= limite {limit:.0f}°C: "
+            "fans forçadas a 100%"
+        ),
+        "invalid_hot_action": "hot_action deve ser 'auto' ou 'max', recebido {value!r}",
         "invalid_host": "host inválido",
         "invalid_token": "token inválido",
         "not_found": "não encontrado",

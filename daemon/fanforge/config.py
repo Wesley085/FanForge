@@ -7,7 +7,12 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from .i18n import t
-from .safety import DEFAULT_HARD_LIMIT_C, DEFAULT_LIMIT_C, DEFAULT_SUSTAIN_TICKS
+from .safety import (
+    DEFAULT_HARD_LIMIT_C,
+    DEFAULT_HOT_ACTION,
+    DEFAULT_LIMIT_C,
+    DEFAULT_SUSTAIN_TICKS,
+)
 
 
 @dataclass
@@ -15,6 +20,7 @@ class Config:
     limit_c: float = DEFAULT_LIMIT_C
     hard_limit_c: float = DEFAULT_HARD_LIMIT_C
     sustain_ticks: int = DEFAULT_SUSTAIN_TICKS
+    hot_action: str = DEFAULT_HOT_ACTION
     port: int = 8765
     poll_interval: float = 2.0
     token_file: str = "/run/fanforge/token"

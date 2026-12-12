@@ -9,7 +9,9 @@ Hard rules:
      So the controller sends an explicit "0,0" on start and on exit
      (atexit + SIGINT/SIGTERM).
   2. If the stable coretemp reading is >= limit_c, manual speeds are refused and
-     the fans go back to automatic; above hard_limit_c it intervenes at once.
+     the fans react according to `hot_action`: "auto" returns them to automatic
+     (default), "max" forces 100% and keeps it there while the CPU stays hot.
+     Above hard_limit_c it always returns to automatic at once.
   3. Every write goes through `FanController.set_fans`, which validates 0-100.
   4. The value read back from `fan_speed` is not reliable, so the requested
      state is tracked here.
@@ -30,6 +32,8 @@ from .sysfs import Sysfs
 DEFAULT_LIMIT_C = 80.0
 DEFAULT_HARD_LIMIT_C = 95.0  # the AN515-54 CPU reports crit = 100 C
 DEFAULT_SUSTAIN_TICKS = 3  # watchdog ticks (~6 s) above the limit
+HOT_ACTIONS = ("auto", "max")
+DEFAULT_HOT_ACTION = "auto"
 
 
 class SafetyError(RuntimeError):
@@ -62,8 +66,12 @@ class FanController:
         hard_limit_c: float = DEFAULT_HARD_LIMIT_C,
         sustain_ticks: int = DEFAULT_SUSTAIN_TICKS,
         sample_delay: float = 0.15,
+        hot_action: str = DEFAULT_HOT_ACTION,
     ) -> None:
+        if hot_action not in HOT_ACTIONS:
+            raise ValueError(t("invalid_hot_action", value=hot_action))
         self.sysfs = sysfs
+        self.hot_action = hot_action
         self.limit_c = limit_c
         self.hard_limit_c = hard_limit_c
         self.sustain_ticks = sustain_ticks
@@ -107,11 +115,19 @@ class FanController:
             return
         pkg = self._stable_pkg()
         if pkg is not None and pkg >= self.limit_c:
+            if self.hot_action == "max":
+                self._force_max()
+                raise SafetyError(t("too_hot_max", temp=pkg, limit=self.limit_c))
             self.restore_auto()
             raise SafetyError(t("too_hot", temp=pkg, limit=self.limit_c))
         with self._lock:
             self.sysfs.write_fan_speed(cpu, gpu)
             self.requested = Requested(cpu, gpu)
+
+    def _force_max(self) -> None:
+        with self._lock:
+            self.sysfs.write_fan_speed(100, 100)
+            self.requested = Requested(100, 100)
 
     def _stable_pkg(self) -> float | None:
         """Median of 3 readings: ignores single-sample turbo spikes."""
@@ -127,8 +143,10 @@ class FanController:
     def watchdog_tick(self) -> bool:
         """Call periodically (~2 s). Returns True if it reverted to automatic.
 
-        Intervenes if (a) pkg >= hard_limit_c in one sample, or (b) pkg >= limit_c
-        for `sustain_ticks` consecutive ticks. Isolated spikes are ignored.
+        Intervenes if (a) pkg >= hard_limit_c in one sample (always back to
+        automatic), or (b) pkg >= limit_c for `sustain_ticks` consecutive ticks:
+        then it returns to automatic, or with hot_action="max" forces 100% and
+        leaves it there. Isolated spikes are ignored.
         """
         if self.requested.is_auto:
             self._streak = 0
@@ -143,6 +161,11 @@ class FanController:
         self._streak = self._streak + 1 if pkg >= self.limit_c else 0
         if self._streak >= self.sustain_ticks:
             self._streak = 0
+            if self.hot_action == "max":
+                if self.requested.cpu == 100 and self.requested.gpu == 100:
+                    return False  # already at maximum: keep it, do not flap
+                self._force_max()
+                return True
             self.restore_auto()
             return True
         return False

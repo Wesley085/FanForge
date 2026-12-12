@@ -1,0 +1,44 @@
+== Teste iniciado sáb 12 dez 2026 13:49:36 -03 | modelo: Nitro AN515-54 | kernel 7.0.0-44-generic ==
+Anote de ouvido: o barulho mudou em cada degrau?
+  baseline (auto) | acer 61/58/67 C | coretemp_pkg=73C | load1=0.81 | fan_speed=0,0
+-- degrau 40% --
+  40% t=1s | acer 63/58/68 C | coretemp_pkg=67C | load1=0.81 | fan_speed=40,40
+  40% t=2s | acer 64/58/67 C | coretemp_pkg=63C | load1=0.81 | fan_speed=40,40
+  40% t=3s | acer 60/58/67 C | coretemp_pkg=63C | load1=0.81 | fan_speed=40,40
+  40% t=4s | acer 60/58/67 C | coretemp_pkg=63C | load1=0.81 | fan_speed=40,40
+  40% t=5s | acer 59/58/67 C | coretemp_pkg=63C | load1=0.75 | fan_speed=40,40
+  40% t=6s | acer 59/58/66 C | coretemp_pkg=62C | load1=0.75 | fan_speed=40,40
+  40% t=7s | acer 59/58/68 C | coretemp_pkg=64C | load1=0.75 | fan_speed=40,40
+  40% t=8s | acer 59/58/66 C | coretemp_pkg=62C | load1=0.75 | fan_speed=40,40
+  40% t=9s | acer 59/58/67 C | coretemp_pkg=62C | load1=0.75 | fan_speed=40,40
+  40% t=10s | acer 59/58/67 C | coretemp_pkg=62C | load1=0.77 | fan_speed=40,40
+  40% t=11s | acer 59/58/67 C | coretemp_pkg=62C | load1=0.77 | fan_speed=40,40
+  40% t=12s | acer 59/58/67 C | coretemp_pkg=62C | load1=0.77 | fan_speed=40,40
+-- degrau 60% --
+  60% t=1s | acer 59/58/66 C | coretemp_pkg=62C | load1=0.77 | fan_speed=60,60
+  60% t=2s | acer 59/58/68 C | coretemp_pkg=62C | load1=0.71 | fan_speed=60,60
+  60% t=3s | acer 59/58/67 C | coretemp_pkg=62C | load1=0.71 | fan_speed=60,60
+  60% t=4s | acer 59/58/66 C | coretemp_pkg=61C | load1=0.71 | fan_speed=60,60
+  60% t=5s | acer 58/57/66 C | coretemp_pkg=61C | load1=0.71 | fan_speed=60,60
+  60% t=6s | acer 58/57/68 C | coretemp_pkg=63C | load1=0.71 | fan_speed=60,60
+  60% t=7s | acer 59/57/68 C | coretemp_pkg=61C | load1=0.73 | fan_speed=60,60
+  60% t=8s | acer 59/57/67 C | coretemp_pkg=61C | load1=0.73 | fan_speed=60,60
+  60% t=9s | acer 58/57/67 C | coretemp_pkg=61C | load1=0.73 | fan_speed=60,60
+  60% t=10s | acer 58/57/66 C | coretemp_pkg=61C | load1=0.73 | fan_speed=60,60
+  60% t=11s | acer 58/57/66 C | coretemp_pkg=61C | load1=0.73 | fan_speed=60,60
+  60% t=12s | acer 58/57/68 C | coretemp_pkg=62C | load1=0.75 | fan_speed=60,60
+-- degrau 80% --
+  80% t=1s | acer 59/57/67 C | coretemp_pkg=61C | load1=0.75 | fan_speed=80,80
+  80% t=2s | acer 59/57/67 C | coretemp_pkg=61C | load1=0.75 | fan_speed=80,80
+  80% t=3s | acer 58/57/66 C | coretemp_pkg=61C | load1=0.75 | fan_speed=80,80
+  80% t=4s | acer 58/57/68 C | coretemp_pkg=61C | load1=0.75 | fan_speed=80,80
+  80% t=5s | acer 58/57/67 C | coretemp_pkg=61C | load1=0.69 | fan_speed=80,80
+  80% t=6s | acer 58/57/68 C | coretemp_pkg=61C | load1=0.69 | fan_speed=80,80
+  80% t=7s | acer 58/57/66 C | coretemp_pkg=61C | load1=0.69 | fan_speed=80,80
+  80% t=8s | acer 57/57/68 C | coretemp_pkg=61C | load1=0.69 | fan_speed=80,80
+  80% t=9s | acer 57/57/66 C | coretemp_pkg=61C | load1=0.69 | fan_speed=80,80
+  80% t=10s | acer 58/56/67 C | coretemp_pkg=62C | load1=0.64 | fan_speed=80,80
+  80% t=11s | acer 58/57/67 C | coretemp_pkg=62C | load1=0.64 | fan_speed=80,80
+  80% t=12s | acer 58/57/67 C | coretemp_pkg=61C | load1=0.64 | fan_speed=80,80
+Log salvo em: experiments/resultado-20261212-134936.log
+[fim] devolvido ao automático -> fan_speed=0,0

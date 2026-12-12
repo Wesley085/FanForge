@@ -1,0 +1,9 @@
+== Teste iniciado sáb 12 dez 2026 13:39:08 -03 | modelo: Nitro AN515-54 | kernel 7.0.0-44-generic ==
+Anote de ouvido: o barulho mudou em cada degrau?
+-- Persistência: fans em 100%, recarrega o módulo e observa --
+  antes do rmmod | fan1=6122 fan2=6122 RPM | temps 58/55/65 C | fan_speed=100,100
+  módulo descarregado (sem driver). OUÇA: as fans continuam altas?
+  módulo recarregado. fan_speed lido = 0,0
+  OUÇA: as fans seguem altas mesmo com fan_speed=0,0?
+  depois do reload | fan1=6122 fan2=6122 RPM | temps 56/54/66 C | fan_speed=0,0
+[fim] devolvido ao automático -> fan_speed=0,0

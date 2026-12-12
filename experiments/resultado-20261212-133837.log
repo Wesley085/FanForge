@@ -1,0 +1,10 @@
+== Teste iniciado sáb 12 dez 2026 13:38:37 -03 | modelo: Nitro AN515-54 | kernel 7.0.0-44-generic ==
+Anote de ouvido: o barulho mudou em cada degrau?
+  baseline (auto) | fan1=5454 fan2=5263 RPM | temps 58/56/66 C | fan_speed=0,0
+-- degrau 40% --
+  40% t=1s | fan1=5454 fan2=5263 RPM | temps 58/55/66 C | fan_speed=40,40
+  40% t=4s | fan1=5454 fan2=5263 RPM | temps 56/55/64 C | fan_speed=40,40
+  40% t=7s | fan1=5454 fan2=5263 RPM | temps 56/55/66 C | fan_speed=40,40
+  40% t=10s | fan1=5454 fan2=5263 RPM | temps 86/55/65 C | fan_speed=40,40
+[ABORTADO] temp1=86C >= 80C
+[fim] devolvido ao automático -> fan_speed=0,0

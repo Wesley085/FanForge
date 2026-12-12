@@ -11,6 +11,7 @@ temperature limit so the "too hot" reaction triggers without needing a heavy loa
 Phases (listen to the fans during each one):
   1. hot_action=auto: a manual request while "hot" must leave the fans in automatic.   [control]
   2. hot_action=max:  the same request must force the fans to 100 %.                  [mechanism]
+     (phases 1-2 use a fixed test limit of 30 C, so they are "hot" whatever the CPU does)
   3. hot_action=max with the watchdog: request 40 % while cool, then run a short CPU
      load; the watchdog must raise the fans to 100 % after ~6 s above the limit.       [watchdog]
 
@@ -33,6 +34,9 @@ from fanforge.safety import FanController, SafetyError  # noqa: E402
 from fanforge.sysfs import Sysfs  # noqa: E402
 
 STOP_C = 94  # stop the load if the CPU stays at/above this for 2 consecutive samples
+# Phases 1-2 use a limit far below any real temperature, so "too hot" is guaranteed
+# regardless of how the CPU bursts and cools between measurements.
+TEST_LIMIT_C = 30
 
 
 class Test:
@@ -92,10 +96,10 @@ class Test:
     # --- phases ---------------------------------------------------------
     def phase1(self, base):
         self.say("\n== Phase 1: hot_action=auto (control) ==")
-        limit = base - 5
+        limit = TEST_LIMIT_C
         ctl = self.controller("auto", limit)
         ctl.restore_auto()
-        self.say(f"  coretemp_pkg ~{base:.0f} C, test limit {limit:.0f} C (so it is 'hot')")
+        self.say(f"  coretemp_pkg ~{base:.0f} C, test limit {limit} C (always 'hot')")
         try:
             ctl.set_fans(40, 40)
             self.record("auto", False, "set_fans(40,40) was accepted while hot")
@@ -108,10 +112,10 @@ class Test:
 
     def phase2(self, base):
         self.say("\n== Phase 2: hot_action=max (mechanism) ==")
-        limit = base - 5
+        limit = TEST_LIMIT_C
         ctl = self.controller("max", limit)
         ctl.restore_auto()
-        self.say(f"  coretemp_pkg ~{base:.0f} C, test limit {limit:.0f} C")
+        self.say(f"  coretemp_pkg ~{base:.0f} C, test limit {limit} C (always 'hot')")
         try:
             ctl.set_fans(40, 40)
             self.record("max", False, "set_fans(40,40) was accepted while hot")

@@ -1,0 +1,151 @@
+# FanForge
+
+Controle de ventoinhas e monitoramento para notebooks **Acer Nitro** no Linux — uma alternativa open source ao NitroSense.
+
+[English](README.md) | Português (pt-BR)
+
+> **Status: experimental (v0.1).** Validado em um único modelo, o **Nitro AN515-54**
+> (Zorin OS 18, kernel 7.0). Use por sua conta e risco.
+
+## Por quê
+
+O Linux não tem NitroSense. Em muitos Nitro as ventoinhas ficam no automático da BIOS, e não há como
+ver a parte térmica ou mudar o comportamento das fans sem reiniciar no Windows.
+
+## Como funciona
+
+O FanForge **não é um driver de kernel e não é um fork**. É um programa separado que conversa com o
+módulo comunitário [Linuwu-Sense](https://github.com/PXDiv/Div-Linuwu-Sense) (GPL-3.0, de terceiros)
+pelo sysfs:
+
+```
+ interface web (Vue, planejada) --HTTP 127.0.0.1--> daemon Python --sysfs--> Linuwu-Sense --WMI--> BIOS/EC
+```
+
+- `daemon/` — lê sensores, aplica as regras de segurança e controla as fans. Python 3.11+, só biblioteca padrão.
+- `web/` — interface web local (planejada).
+- O módulo de kernel é instalado à parte. O FanForge não usa o `make install` dele.
+
+## Status
+
+| Recurso | Estado |
+|---|---|
+| Carregar o driver no AN515-54 | Funciona (com `nitro_v4=1`) |
+| Fan em automático / intermediário / máximo | Funciona (40, 60, 80 e 100 % confirmados de ouvido) |
+| Voltar ao automático | Funciona (é preciso enviar `0,0` explícito) |
+| Leitura de temperatura | Funciona (`coretemp` como referência, mais os sensores do driver) |
+| RPM das fans | Inutilizável: o valor do driver é falso neste modelo |
+| Painel web, curvas de fan, serviço systemd | Planejado |
+
+## Requisitos
+
+- Um notebook Acer Nitro suportado pelo Linuwu-Sense (veja [Hardware suportado](#hardware-suportado))
+- Linux com os headers do kernel instalados e Secure Boot desligado (ou módulo assinado)
+- Python 3.11 ou mais novo
+- Root, para escrever velocidades de fan (a leitura não precisa)
+
+## Instalação
+
+O FanForge precisa do módulo Linuwu-Sense carregado. Compile sem instalar e carregue só na sessão atual:
+
+```bash
+git clone https://github.com/PXDiv/Div-Linuwu-Sense ~/src/Div-Linuwu-Sense
+cd ~/src/Div-Linuwu-Sense
+git checkout a02ef398ea04c6a478a590e727683f831e6e08d8   # commit com o qual o FanForge foi testado
+make all                                                # só compila, NÃO rode `make install`
+
+sudo rmmod acer_wmi
+sudo insmod src/linuwu_sense.ko nitro_v4=1
+```
+
+Para desfazer a qualquer momento:
+
+```bash
+sudo rmmod linuwu_sense && sudo modprobe acer_wmi
+```
+
+Leia o código-fonte do driver antes de carregar: é código de kernel de terceiros que chama métodos WMI
+de baixo nível. O `make install` cria um `blacklist acer_wmi` permanente, uma unit do systemd e um grupo,
+por isso é evitado aqui.
+
+## Uso
+
+```bash
+cd daemon
+python3 -m fanforge status                       # temperaturas e estado (somente leitura, sem root)
+sudo python3 -m fanforge set 60 60 --for 30      # 60 % por 30 s e volta ao automático
+sudo python3 -m fanforge auto                    # força o modo automático
+sudo python3 -m fanforge serve                   # API local em 127.0.0.1:8765
+```
+
+> A velocidade manual fica gravada no **firmware** e sobrevive a descarregar o módulo. Prefira
+> `--for N` e termine sempre com `auto`. O daemon (`serve`) restaura o automático sozinho ao iniciar
+> e ao sair.
+
+As mensagens saem em inglês por padrão e em português com `FANFORGE_LANG=pt` (ou quando o locale do
+sistema é `pt_*`).
+
+### API
+
+| Método | Caminho | Observações |
+|---|---|---|
+| `GET` | `/api/status` | temperaturas, velocidade pedida, limites, versão do driver |
+| `POST` | `/api/fan` | `{"cpu": 0-100, "gpu": 0-100}`; exige o token |
+| `POST` | `/api/auto` | volta ao automático; exige o token |
+
+Escritas exigem o cabeçalho `X-FanForge-Token` (o token é gravado em `/run/fanforge/token`, modo
+`0600`). Os erros são JSON: `{"error": "<código>", "message": "<texto>"}`.
+
+## Segurança
+
+- A temperatura do CPU vem em rajadas curtas (turbo): picos de uma amostra a ~90 °C são normais até
+  com o notebook parado. Por isso os limites usam a **mediana de 3 leituras**, e o watchdog exige que a
+  temperatura fique acima do limite por ~6 s.
+- Acima de **80 °C** (estável) as velocidades manuais são recusadas e as fans voltam ao automático;
+  acima de **95 °C** ele intervém na hora. Os dois valores são configuráveis.
+- O automático (`0,0`) é sempre permitido e é enviado explicitamente ao iniciar e ao sair.
+- A API escuta só em loopback, valida o cabeçalho `Host` e exige token para escrever.
+- Neste modelo, nunca confie no RPM nem no valor lido de volta de `fan_speed`.
+
+## Hardware suportado
+
+| Modelo | Estado |
+|---|---|
+| Acer Nitro AN515-54 | Testado: controle de fan e temperaturas funcionam |
+| Outros modelos Nitro / Predator | Desconhecido. Relatos são bem-vindos |
+
+Se você testar o FanForge em outro modelo, abra uma issue com o nome do modelo
+(`cat /sys/class/dmi/id/product_name`), a versão da BIOS, o kernel, se o `nitro_sense/` apareceu e o
+que você ouviu ao definir `100,100`, `60,60` e `0,0`.
+
+## Desenvolvimento
+
+```bash
+cd daemon
+PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # roda sem hardware
+```
+
+Os testes usam uma árvore sysfs falsa num diretório temporário (`tests/fakesys.py`).
+
+```
+daemon/fanforge/   acesso ao sysfs, regras de segurança, API HTTP, CLI, config, i18n
+daemon/tests/      testes unitários com sysfs falso
+experiments/       scripts de teste de velocidade e de estresse, e as execuções registradas
+packaging/         exemplos de unit systemd e modprobe (não instalados)
+web/               interface Vue planejada
+```
+
+Os scripts de `experiments/` mudam a velocidade das fans e (o de estresse) carregam a CPU. Leia o
+cabeçalho de cada script antes de rodar. Os arquivos `.log` das primeiras execuções são a saída bruta,
+sem edição, e estão em português.
+
+## Aviso legal
+
+O FanForge é um projeto independente e não oficial, sem vínculo com a Acer. "Acer", "Nitro",
+"NitroSense" e "Predator" são marcas de seus respectivos donos e são citadas apenas para indicar
+compatibilidade. O projeto não contém código, imagens nem outros materiais da Acer. Use por sua
+conta e risco.
+
+## Licença
+
+GPL-3.0-or-later. Veja [LICENSE](LICENSE).

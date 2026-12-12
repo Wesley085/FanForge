@@ -1,0 +1,16 @@
+# Loads the Linuwu-Sense driver at boot, replacing acer_wmi, with an automatic rollback (see docs/DRIVER.md).
+[Unit]
+Description=FanForge: load the Linuwu-Sense driver (with rollback to acer_wmi)
+Documentation=https://github.com/Wesley085/FanForge
+After=systemd-modules-load.service systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=30
+ExecStart=/usr/local/sbin/fanforge-driver load
+# Stopping hands the fans back to automatic and puts acer_wmi back (not during shutdown).
+ExecStop=/usr/local/sbin/fanforge-driver unload
+
+[Install]
+WantedBy=multi-user.target

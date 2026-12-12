@@ -1,0 +1,7 @@
+# Managed by FanForge (packaging/install-driver.sh). Remove with packaging/uninstall-driver.sh.
+#
+# linuwu_sense claims the same WMI aliases as acer_wmi, so without this line udev would try to autoload both at
+# boot. This blacklist only stops *automatic* loading of linuwu_sense; fanforge-driver.service loads it
+# explicitly (and acer_wmi is NOT blacklisted).
+blacklist linuwu_sense
+@OPTIONS@

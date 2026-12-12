@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# fanforge-driver {load|unload|status}
+#
+# Swaps the in-kernel acer_wmi for the Linuwu-Sense module, and swaps back if anything fails, so the
+# machine is never left without a WMI driver. Run by fanforge-driver.service; installed by
+# packaging/install-driver.sh. It never edits files and never blacklists acer_wmi.
+#
+# Test hooks (used by packaging/driver/test-fanforge-driver.sh only): FANFORGE_MODPROBE, FANFORGE_MODINFO,
+# FANFORGE_PROC_MODULES, FANFORGE_SYSFS (prefix), FANFORGE_WAIT_TICKS, FANFORGE_SHUTTING_DOWN.
+set -u
+
+MODPROBE="${FANFORGE_MODPROBE:-modprobe}"
+MODINFO="${FANFORGE_MODINFO:-modinfo}"
+PROC_MODULES="${FANFORGE_PROC_MODULES:-/proc/modules}"
+BASE="${FANFORGE_SYSFS:-}/sys/module/linuwu_sense/drivers/platform:acer-wmi/acer-wmi"
+WAIT_TICKS="${FANFORGE_WAIT_TICKS:-50}"   # x 0.1 s
+
+log() { echo "fanforge-driver: $*"; }
+loaded() { grep -q "^$1 " "$PROC_MODULES" 2>/dev/null; }
+
+fan_file() {
+  local d
+  for d in nitro_sense predator_sense; do
+    if [ -e "$BASE/$d/fan_speed" ]; then echo "$BASE/$d/fan_speed"; return 0; fi
+  done
+  return 1
+}
+
+shutting_down() {
+  if [ -n "${FANFORGE_SHUTTING_DOWN-}" ]; then [ "$FANFORGE_SHUTTING_DOWN" = 1 ]; return; fi
+  [ "$(systemctl is-system-running 2>/dev/null)" = stopping ]
+}
+
+restore_acer() {
+  if loaded acer_wmi; then return 0; fi
+  if "$MODPROBE" acer_wmi; then log "acer_wmi restored"; else log "WARNING: could not reload acer_wmi"; fi
+}
+
+do_load() {
+  if loaded linuwu_sense; then log "linuwu_sense is already loaded"; return 0; fi
+  if ! "$MODINFO" linuwu_sense >/dev/null 2>&1; then
+    log "linuwu_sense is not built for this kernel (see 'dkms status'); leaving acer_wmi in place"
+    return 1
+  fi
+  local had_acer=0
+  if loaded acer_wmi; then
+    had_acer=1
+    if ! "$MODPROBE" -r acer_wmi; then
+      log "could not unload acer_wmi; nothing was changed"
+      return 1
+    fi
+  fi
+  if ! "$MODPROBE" linuwu_sense; then
+    log "loading linuwu_sense failed; rolling back"
+    [ "$had_acer" = 1 ] && restore_acer
+    return 1
+  fi
+  local i
+  for ((i = 0; i < WAIT_TICKS; i++)); do
+    if fan_file >/dev/null; then break; fi
+    sleep 0.1
+  done
+  if ! fan_file >/dev/null; then
+    log "linuwu_sense loaded but exposes no fan_speed on this model; rolling back"
+    "$MODPROBE" -r linuwu_sense
+    [ "$had_acer" = 1 ] && restore_acer
+    return 1
+  fi
+  log "linuwu_sense loaded (acer_wmi replaced)"
+}
+
+do_unload() {
+  local f
+  # A manual fan speed persists in the firmware, even after the module is unloaded: hand the fans back first.
+  if f=$(fan_file); then echo 0,0 > "$f" 2>/dev/null && log "fans handed back to automatic"; fi
+  if loaded linuwu_sense; then "$MODPROBE" -r linuwu_sense || { log "could not unload linuwu_sense"; return 1; }; fi
+  if shutting_down; then log "shutting down: not reloading acer_wmi"; else restore_acer; fi
+}
+
+case "${1:-}" in
+  load) do_load ;;
+  unload) do_unload ;;
+  status)
+    loaded linuwu_sense && echo "linuwu_sense: loaded" || echo "linuwu_sense: not loaded"
+    loaded acer_wmi && echo "acer_wmi: loaded" || echo "acer_wmi: not loaded"
+    ;;
+  *) echo "usage: fanforge-driver {load|unload|status}" >&2; exit 2 ;;
+esac

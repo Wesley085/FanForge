@@ -108,6 +108,49 @@ class SafetyTests(Base):
         self.assertFalse(self.ctl.watchdog_tick())
 
 
+class HotActionMaxTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.ctl = FanController(
+            Sysfs(self.root), limit_c=80, sample_delay=0, hot_action="max"
+        )
+
+    def test_invalid_hot_action_is_rejected(self):
+        with self.assertRaises(ValueError):
+            FanController(Sysfs(self.root), hot_action="nope")
+
+    def test_set_fans_when_hot_forces_max_instead_of_auto(self):
+        set_pkg(self.root, 88)
+        with self.assertRaises(SafetyError):
+            self.ctl.set_fans(40, 40)
+        self.assertEqual(fan_file(self.root), "100,100")
+        self.assertEqual((self.ctl.requested.cpu, self.ctl.requested.gpu), (100, 100))
+
+    def test_watchdog_forces_max_when_sustained(self):
+        self.ctl.set_fans(40, 40)
+        set_pkg(self.root, 85)
+        self.assertFalse(self.ctl.watchdog_tick())
+        self.assertFalse(self.ctl.watchdog_tick())
+        self.assertTrue(self.ctl.watchdog_tick())
+        self.assertEqual(fan_file(self.root), "100,100")
+
+    def test_watchdog_keeps_max_without_flapping(self):
+        self.ctl.set_fans(100, 100)
+        set_pkg(self.root, 90)  # hot, but below the hard limit
+        for _ in range(9):
+            self.assertFalse(self.ctl.watchdog_tick())
+        self.assertEqual(fan_file(self.root), "100,100")
+
+    def test_hard_limit_still_returns_to_auto(self):
+        self.ctl.set_fans(100, 100)
+        set_pkg(self.root, 96)
+        self.assertTrue(self.ctl.watchdog_tick())
+        self.assertEqual(fan_file(self.root), "0,0")
+
+    def test_default_behavior_is_unchanged(self):
+        self.assertEqual(FanController(Sysfs(self.root)).hot_action, "auto")
+
+
 class ServerTests(Base):
     def setUp(self):
         super().setUp()

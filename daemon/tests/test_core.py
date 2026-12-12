@@ -318,3 +318,29 @@ class StaticServerTests(Base):
         c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1])
         c.request("GET", "/")
         self.assertEqual(c.getresponse().status, 404)
+
+
+class CliUrlTests(Base):
+    def run_cli(self, *argv):
+        import contextlib
+        import io
+
+        from fanforge.__main__ import main
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--sysfs-root", str(self.root), *argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_url_prints_address_with_token_fragment(self):
+        tok = Path(self._tmp.name) / "token"
+        tok.write_text("abc123\n")
+        code, out, _ = self.run_cli("url", "--token-file", str(tok), "--port", "9999")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), "http://127.0.0.1:9999/#token=abc123")
+
+    def test_url_without_token_file_fails_cleanly(self):
+        code, out, err = self.run_cli("url", "--token-file", str(Path(self._tmp.name) / "nope"))
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("nope", err)

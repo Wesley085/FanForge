@@ -40,7 +40,8 @@ Legend: [x] done, [ ] pending, (?) open decision
 - [ ] Confirmation when a manual speed is requested close to the limit
 
 ## Phase 4 - Installation
-- [ ] systemd service (`packaging/fanforge.service.example` -> a real unit) running the daemon
+- [x] systemd service: `packaging/fanforge.service` plus `install.sh`/`uninstall.sh` (see `INSTALL.md`); hardened, hands the fans back to automatic on stop, token kept out of the journal (`fanforge url`)
+- [ ] Verify the service on the real machine (start, stop, kill -9, reboot with and without the driver)
 - (?) Loading the driver at boot: DKMS plus a minimal `modprobe.d` **vs.** a unit that runs `rmmod acer_wmi && insmod`
 - [ ] `.deb` package / install script / AUR
 - [ ] Run without root (group plus tmpfiles/udev)

@@ -18,8 +18,9 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
    firmware**, even after the module is unloaded or the daemon dies.
 4. **Never trust** the value read back from `fan_speed` or the RPM (both fake on this model); the "requested" state
    is tracked in the daemon.
-5. **Known limitation:** if the process is killed with `SIGKILL` or the machine crashes, no cleanup runs. Planned
-   mitigation: a TTL on manual speeds and a systemd unit with `ExecStopPost=` sending `0,0`.
+5. **Known limitation:** if the process is killed with `SIGKILL` or the machine crashes, no cleanup runs. When run
+   as the systemd service, `ExecStopPost=` sends `0,0` after any stop or crash of the daemon. Still planned: a TTL on
+   manual speeds, for a frozen machine or a vanished client.
 6. Prefer `fanforge set CPU GPU --for N`, which returns to automatic by itself.
 
 ## Local API
@@ -42,6 +43,13 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
 
 Third-party kernel module, not audited by this project, calling low-level WMI methods. Read the code before loading
 it, use it for the current session only, and do not install it with `make install`. Details in `DRIVER.md`.
+
+## The service
+
+`packaging/fanforge.service` runs the daemon as root in a sandbox (read-only filesystem except `/sys`, no home, system
+call filter, loopback only, `CAP_DAC_OVERRIDE` only; `systemd-analyze security` score 2.0). It starts with
+`--no-print-token`, so the token never reaches the journal (which other users may read); `sudo fanforge url` reads it
+from `/run/fanforge/token`. See `INSTALL.md`.
 
 ## Privileges
 

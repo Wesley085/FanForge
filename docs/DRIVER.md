@@ -46,7 +46,8 @@ If the fans stay loud after testing, the firmware kept the speed: load the modul
 ## Load at boot (pending)
 
 Open decision (see `ROADMAP.md`): DKMS plus a minimal `modprobe.d`, or a systemd unit that runs
-`rmmod acer_wmi && insmod`. Avoid a global blacklist if possible. `packaging/` only has **uninstalled** examples.
+`rmmod acer_wmi && insmod`. Avoid a global blacklist if possible. The FanForge service (`INSTALL.md`) does **not**
+load the driver: it is skipped while the module is absent. `packaging/modprobe.d.example` is an uninstalled example.
 
 ## Pending in the kernel
 

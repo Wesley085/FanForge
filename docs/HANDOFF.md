@@ -34,11 +34,11 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 ## Current state (v0.1)
 
-- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 41 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
+- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 43 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
 - Hardware validated: see `EXPERIMENTS.md`.
 - Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
   `backup/with-docs` holds the earlier history and can be deleted.
-- Not done: the Vue UI (only `web/README.md`), a real systemd service (only an example in `packaging/`), calibrated
+- Not done: the Vue UI (only `web/README.md`), a verified run of the systemd service on the real machine (the unit and installer exist, tested without root), calibrated
   curves, DKMS/.deb, the upstream PR, Portuguese docs.
 
 ## Reproducing the test environment

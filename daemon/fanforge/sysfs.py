@@ -1,13 +1,13 @@
-"""Acesso ao sysfs do Linuwu-Sense e do coretemp.
+"""Access to the Linuwu-Sense and coretemp sysfs interfaces.
 
-Todos os caminhos partem de uma raiz configurável (`root`), o que permite
-testar sem hardware apontando para uma árvore falsa em um diretório temporário.
+Every path starts from a configurable `root`, so tests can point at a fake tree
+in a temporary directory and run without hardware.
 
-Fatos validados no AN515-54 (ver docs/EXPERIMENTOS.md):
-  * `fan_speed` aceita "CPU,GPU" (0-100). "0,0" = automático.
-  * O valor LIDO de `fan_speed` é só uma variável interna do driver, não o
-    estado real das ventoinhas. Nunca confie nele.
-  * `fan1_input`/`fan2_input` (RPM) são falsos neste modelo. Não são lidos aqui.
+Facts validated on the AN515-54:
+  * `fan_speed` accepts "CPU,GPU" (0-100). "0,0" means automatic.
+  * The value READ back from `fan_speed` is only an internal variable of the
+    driver, not the real fan state. Never trust it.
+  * `fan1_input`/`fan2_input` (RPM) are fake on this model, so they are not read.
 """
 
 from __future__ import annotations
@@ -17,35 +17,34 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import t
+
 MODULE_DIR = "sys/module/linuwu_sense/drivers/platform:acer-wmi/acer-wmi"
 FEATURE_DIRS = ("nitro_sense", "predator_sense")
 
 
 class DriverNotLoaded(RuntimeError):
-    """O módulo linuwu_sense não está carregado (ou não expõe fan_speed)."""
+    """The linuwu_sense module is not loaded (or does not expose fan_speed)."""
 
 
 @dataclass(frozen=True)
 class Temps:
-    coretemp_pkg: float | None  # °C, referência do kernel
-    acer: tuple[float, ...]  # °C, sensores expostos pela Acer (complementares)
+    coretemp_pkg: float | None  # degrees C, the kernel's reference sensor
+    acer: tuple[float, ...]  # degrees C, extra sensors exposed by the driver
 
 
 class Sysfs:
     def __init__(self, root: str | os.PathLike = "/") -> None:
         self.root = Path(root)
 
-    # --- localização ----------------------------------------------------
+    # --- discovery ------------------------------------------------------
     def feature_dir(self) -> Path:
         base = self.root / MODULE_DIR
         for name in FEATURE_DIRS:
             candidate = base / name
             if (candidate / "fan_speed").exists():
                 return candidate
-        raise DriverNotLoaded(
-            "linuwu_sense não está carregado (sem nitro_sense/fan_speed). "
-            "Veja docs/DRIVER.md."
-        )
+        raise DriverNotLoaded(t("driver_not_loaded"))
 
     def fan_speed_path(self) -> Path:
         return self.feature_dir() / "fan_speed"
@@ -63,7 +62,7 @@ class Sysfs:
                 continue
         return None
 
-    # --- leitura --------------------------------------------------------
+    # --- reading --------------------------------------------------------
     @staticmethod
     def _read_milli(path: Path) -> float | None:
         try:
@@ -91,7 +90,7 @@ class Sysfs:
         except (OSError, DriverNotLoaded):
             return None
 
-    # --- escrita --------------------------------------------------------
+    # --- writing --------------------------------------------------------
     def write_fan_speed(self, cpu: int, gpu: int) -> None:
-        """Escreve "cpu,gpu". Validação de faixa é feita em safety.py."""
+        """Write "cpu,gpu". Range validation lives in safety.py."""
         self.fan_speed_path().write_text(f"{cpu},{gpu}\n")

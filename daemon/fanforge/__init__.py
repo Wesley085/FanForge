@@ -1,6 +1,6 @@
-"""fanforge — controle de ventoinhas e monitoramento para Acer Nitro no Linux.
+"""FanForge: fan control and monitoring for Acer Nitro laptops on Linux.
 
-Fala com o driver comunitário Linuwu-Sense via sysfs. Veja docs/ARQUITETURA.md.
+Talks to the community Linuwu-Sense kernel module through sysfs.
 """
 
 __version__ = "0.1.0"

@@ -17,7 +17,13 @@ from . import __version__
 from .config import Config
 from .i18n import t
 from .safety import FanController, SafetyError
-from .server import build_server, make_token, start_watchdog, status_payload
+from .server import (
+    build_server,
+    find_web_dir,
+    make_token,
+    start_watchdog,
+    status_payload,
+)
 from .sysfs import DriverNotLoaded, Sysfs
 
 
@@ -48,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="local API on 127.0.0.1 for the web interface")
     sv.add_argument("--port", type=int)
     sv.add_argument("--token-file")
+    sv.add_argument("--web-dir", help="built web interface (default: web/dist in the repository)")
 
     args = p.parse_args(argv)
     cfg = Config.load(args.config)
@@ -94,12 +101,19 @@ def main(argv: list[str] | None = None) -> int:
                 cfg.port = args.port
             if args.token_file:
                 cfg.token_file = args.token_file
+            if args.web_dir:
+                cfg.web_dir = args.web_dir
+            web_dir = find_web_dir(cfg.web_dir)
             ctl.start()  # 0,0 on start and on exit
             token = make_token(cfg.token_file)
-            srv = build_server(ctl, token, port=cfg.port)
+            srv = build_server(ctl, token, port=cfg.port, web_dir=web_dir)
             stop = threading.Event()
             start_watchdog(ctl, cfg.poll_interval, stop)
-            print(t("listening", port=cfg.port, token_file=cfg.token_file))
+            print(t("listening", port=cfg.port, token_file=cfg.token_file), flush=True)
+            if web_dir:
+                print(t("open_ui", port=cfg.port, token=token), flush=True)
+            else:
+                print(t("no_ui"), flush=True)
             try:
                 srv.serve_forever()
             finally:

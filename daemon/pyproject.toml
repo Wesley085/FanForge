@@ -9,7 +9,7 @@ description = "Fan control and monitoring for Acer Nitro laptops on Linux (via L
 readme = "../README.md"
 requires-python = ">=3.11"
 license = { text = "GPL-3.0-or-later" }
-dependencies = []  # somente biblioteca padrão, de propósito
+dependencies = []  # standard library only, on purpose
 
 [project.scripts]
 fanforge = "fanforge.__main__:main"

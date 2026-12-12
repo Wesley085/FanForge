@@ -5,7 +5,7 @@ import Gauge from "./components/Gauge.vue";
 import HistoryChart from "./components/HistoryChart.vue";
 import { errorText, lang, setLang, t, type Key } from "./i18n";
 
-const token = loadToken();
+const token = ref(loadToken());
 const status = ref<Status | null>(null);
 const offline = ref(false);
 const apiError = ref("");
@@ -55,7 +55,7 @@ function say(text: string, isError: boolean) {
 
 async function refresh() {
   try {
-    status.value = await getStatus();
+    status.value = await getStatus(token.value);
     offline.value = false;
     apiError.value = "";
     syncSliders();
@@ -89,9 +89,9 @@ async function run(action: () => Promise<Status>) {
   }
 }
 
-const goAuto = () => run(() => setAuto(token));
-const goMax = () => run(() => setFans(token, 100, 100));
-const apply = () => run(() => setFans(token, cpu.value, gpu.value));
+const goAuto = () => run(() => setAuto(token.value));
+const goMax = () => run(() => setFans(token.value, 100, 100));
+const apply = () => run(() => setFans(token.value, cpu.value, gpu.value));
 
 const temp = computed(() => status.value?.coretemp_pkg ?? null);
 const level = computed<"cool" | "warm" | "hot">(() => {
@@ -111,13 +111,44 @@ const mode = computed<"auto" | "max" | "manual">(() =>
   !status.value || status.value.auto ? "auto" : isMax.value ? "max" : "manual",
 );
 
-const canWrite = computed(() => !!token && !busy.value && !offline.value);
+// Whether this page may change anything: it needs a token AND the daemon must accept it (it does not after a
+// reboot, when a new token is made).
+const access = computed<"ok" | "none" | "expired">(() => {
+  if (!token.value) return "none";
+  return status.value && !status.value.writable ? "expired" : "ok";
+});
+const canWrite = computed(() => access.value === "ok" && !busy.value && !offline.value);
+
+const COMMAND = "sudo fanforge url";
+const copied = ref(false);
+async function copyCommand() {
+  try {
+    await navigator.clipboard.writeText(COMMAND);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 2000);
+  } catch {
+    /* clipboard blocked: the command is visible and selectable */
+  }
+}
+
+// Pasting a fresh address into this very tab only changes the #fragment: the page is not reloaded, so pick the
+// new token up here.
+function onHashChange() {
+  const fresh = loadToken();
+  if (fresh && fresh !== token.value) {
+    token.value = fresh;
+    message.value = "";
+    refresh();
+  }
+}
 
 onMounted(() => {
+  window.addEventListener("hashchange", onHashChange);
   refresh();
   timer = window.setInterval(refresh, 2000);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("hashchange", onHashChange);
   clearInterval(timer);
   clearTimeout(toast);
 });
@@ -144,7 +175,13 @@ onBeforeUnmount(() => {
             <span class="h-2 w-2 rounded-full" :class="offline ? 'bg-red-400' : 'bg-emerald-400'" />
             {{ offline ? t("offlineShort") : t("connected") }}
           </span>
-          <span v-if="!token" class="rounded-full bg-zinc-800 px-3 py-1 text-zinc-300 ring-1 ring-white/10">{{ t("readOnly") }}</span>
+          <span
+            v-if="status && access !== 'ok'"
+            class="rounded-full px-3 py-1 ring-1"
+            :class="access === 'expired' ? 'bg-amber-500/10 text-amber-200 ring-amber-500/30' : 'bg-zinc-800 text-zinc-300 ring-white/10'"
+          >
+            {{ access === "expired" ? t("sessionExpired") : t("readOnly") }}
+          </span>
           <div class="inline-flex overflow-hidden rounded-full ring-1 ring-white/10" role="group" aria-label="Language">
             <button
               v-for="l in (['en', 'pt'] as const)"
@@ -163,6 +200,23 @@ onBeforeUnmount(() => {
       <p v-if="offline" class="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{{ t("offline") }}</p>
       <p v-else-if="apiError" class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">{{ apiError }}</p>
       <p v-else-if="!status" class="text-sm text-zinc-400">{{ t("connecting") }}</p>
+
+      <section
+        v-if="status && access !== 'ok'"
+        class="rounded-2xl border p-5 text-sm"
+        :class="access === 'expired' ? 'border-amber-500/30 bg-amber-500/10 text-amber-50' : 'border-white/10 bg-zinc-900/60 text-zinc-200'"
+        role="status"
+      >
+        <p class="font-medium">{{ access === "expired" ? t("tokenExpired") : t("noToken") }}</p>
+        <p class="mt-3 text-zinc-300">{{ t("tokenHow") }}</p>
+        <div class="mt-2 flex flex-wrap items-center gap-3">
+          <code class="rounded-lg bg-black/40 px-3 py-2 font-mono text-emerald-300 select-all">{{ COMMAND }}</code>
+          <button class="rounded-lg bg-zinc-800 px-3 py-2 text-xs font-semibold ring-1 ring-white/10 hover:bg-zinc-700" @click="copyCommand">
+            {{ copied ? t("copied") : t("copy") }}
+          </button>
+        </div>
+        <p class="mt-2 text-zinc-300">{{ t("tokenThenOpen") }}</p>
+      </section>
 
       <div v-if="status" class="grid gap-6 lg:grid-cols-5">
         <!-- Gauge -->
@@ -211,8 +265,6 @@ onBeforeUnmount(() => {
               <template v-else>{{ t(mode === 'auto' ? 'modeAutoHint' : 'modeMaxHint') }}</template>
             </p>
           </div>
-
-          <p v-if="!token" class="rounded-lg bg-zinc-800/70 p-3 text-sm text-zinc-300">{{ t("noToken") }}</p>
 
           <div class="grid grid-cols-2 gap-3">
             <button

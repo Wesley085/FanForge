@@ -18,9 +18,14 @@ Structure: `src/App.vue` (layout and state), `src/components/Gauge.vue`, `src/co
 
 ## The token
 
-`fanforge serve` prints an address ending in `#token=...`. Open that exact address: the page keeps the token in
-`sessionStorage` for the tab and removes it from the address bar. Because it sits in the URL fragment it is never
-sent to the server, to logs or in a `Referer`. Without a token the panel is read-only. No endpoint ever returns the token.
+`fanforge serve` prints an address ending in `#token=...`, and `sudo fanforge url` prints it for the service. Open that
+exact address: the page keeps the token in the browser's `localStorage` and removes it from the address bar. Because it
+sits in the URL fragment it is never sent to the server, to logs or in a `Referer`. No endpoint ever returns the token.
+
+The panel always says where it stands: **read-only** (no token yet) or **session expired** (the daemon no longer
+accepts the stored token, e.g. after a reboot), each with the command to run and a Copy button, and it disables the
+controls. Pasting a fresh address into the same tab is picked up without a reload (`hashchange`). The daemon tells the
+page whether its token is accepted through `writable` in `/api/status`.
 
 ## Build and run
 

@@ -6,6 +6,8 @@ export interface Status {
   limit_c: number;
   hard_limit_c: number;
   driver_version: string | null;
+  /** True when the token this page sent is accepted for changes. */
+  writable: boolean;
 }
 
 export class ApiError extends Error {
@@ -14,16 +16,21 @@ export class ApiError extends Error {
   }
 }
 
-// The token travels in the URL fragment (never sent to the server or to logs). Keep it
-// for this tab only and strip it from the address bar.
+// The token arrives in the URL fragment (never sent to the server or to logs) and is stripped from the
+// address bar. It is remembered by this browser for this address, so a new tab opened without the fragment
+// keeps working until the token stops being valid (the daemon says so through `writable`).
 const KEY = "fanforge-token";
 export function loadToken(): string {
   const m = /(?:^#|&)token=([^&]+)/.exec(location.hash);
-  if (m) {
-    sessionStorage.setItem(KEY, decodeURIComponent(m[1]));
-    history.replaceState(null, "", location.pathname + location.search);
+  try {
+    if (m) {
+      localStorage.setItem(KEY, decodeURIComponent(m[1]));
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    return localStorage.getItem(KEY) ?? "";
+  } catch {
+    return m ? decodeURIComponent(m[1]) : "";
   }
-  return sessionStorage.getItem(KEY) ?? "";
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -38,7 +45,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getStatus = () => call<Status>("/api/status");
+export const getStatus = (token: string) =>
+  call<Status>("/api/status", token ? { headers: { "X-FanForge-Token": token } } : undefined);
 
 export const setFans = (token: string, cpu: number, gpu: number) =>
   call<Status>("/api/fan", {

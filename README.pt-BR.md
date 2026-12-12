@@ -35,11 +35,14 @@ pelo sysfs:
 | Recurso | Estado |
 |---|---|
 | Carregar o driver no AN515-54 | Funciona (com `nitro_v4=1`) |
+| Driver no boot (DKMS, volta ao `acer_wmi` se falhar) | Instalado e a troca verificada; falta confirmar um reboot completo com os dois serviços ativados |
 | Fan em automático / intermediário / máximo | Funciona (40, 60, 80 e 100 % confirmados de ouvido) |
-| Voltar ao automático | Funciona (é preciso enviar `0,0` explícito) |
+| Voltar ao automático | Funciona (é preciso enviar `0,0` explícito; também é feito quando o serviço para ou é morto) |
 | Leitura de temperatura | Funciona (`coretemp` como referência, mais os sensores do driver) |
+| Painel web (gauge, modos, velocidade personalizada, histórico) | Funciona |
+| Serviço systemd | Funciona (verificado no AN515-54) |
 | RPM das fans | Inutilizável: o valor do driver é falso neste modelo |
-| Painel web, curvas de fan, serviço systemd | Planejado |
+| Curvas e presets de fan (Silencioso, Equilibrado) | Planejado: precisa de calibração antes |
 
 ## Requisitos
 
@@ -47,8 +50,38 @@ pelo sysfs:
 - Linux com os headers do kernel instalados e Secure Boot desligado (ou módulo assinado)
 - Python 3.11 ou mais novo
 - Root, para escrever velocidades de fan (a leitura não precisa)
+- Para o início rápido abaixo: `dkms` e um Node.js atual (o Node só para gerar o painel uma vez; testado com o 24)
 
 ## Instalação
+
+### Início rápido: serviço e driver no boot
+
+No Debian/Ubuntu/Zorin, antes: `sudo apt install dkms build-essential linux-headers-$(uname -r)`.
+Rode o resto a partir da raiz do repositório.
+
+```bash
+# 1. o código do driver, no commit com o qual o FanForge foi testado (o DKMS compila; nunca rode o `make install` dele)
+git clone https://github.com/PXDiv/Div-Linuwu-Sense ~/src/Div-Linuwu-Sense
+git -C ~/src/Div-Linuwu-Sense checkout a02ef398ea04c6a478a590e727683f831e6e08d8
+
+# 2. o painel web (uma vez)
+(cd web && npm install --ignore-scripts && npm run build)
+
+# 3. o driver pelo DKMS e depois o serviço
+sudo packaging/install-driver.sh --source ~/src/Div-Linuwu-Sense
+sudo packaging/install.sh
+
+# 4. inicie (isso também troca o acer_wmi pelo driver, e volta atrás se falhar) e pegue o endereço do painel
+sudo systemctl start fanforge
+sudo fanforge url
+```
+
+Abra o endereço que o `fanforge url` imprime. Para iniciar os dois a cada boot:
+`sudo systemctl enable fanforge-driver fanforge`. Para remover tudo: `sudo packaging/uninstall.sh` e
+`sudo packaging/uninstall-driver.sh`. Mais detalhes e uma lista de problemas comuns:
+[docs/INSTALL.md](docs/INSTALL.md) e [docs/DRIVER.md](docs/DRIVER.md) (em inglês).
+
+### Experimentar sem instalar nada
 
 O FanForge precisa do módulo Linuwu-Sense carregado. Compile sem instalar e carregue só na sessão atual:
 
@@ -79,8 +112,15 @@ cd daemon
 python3 -m fanforge status                       # temperaturas e estado (somente leitura, sem root)
 sudo python3 -m fanforge set 60 60 --for 30      # 60 % por 30 s e volta ao automático
 sudo python3 -m fanforge auto                    # força o modo automático
-sudo python3 -m fanforge serve                   # API local em 127.0.0.1:8765
+sudo python3 -m fanforge serve                   # API local e painel web em 127.0.0.1:8765
 ```
+
+### O painel web
+
+O `serve` imprime o endereço do painel. Quando o FanForge roda como serviço, use `sudo fanforge url`. O endereço
+termina com `#token=...`: o token é o que permite alterações, fica no fragmento da URL (nunca enviado ao servidor)
+e no seu navegador, e vale até o próximo reboot. Sem ele o painel fica em somente leitura e avisa quando precisa de
+um endereço novo.
 
 > A velocidade manual fica gravada no **firmware** e sobrevive a descarregar o módulo. Prefira
 > `--for N` e termine sempre com `auto`. O daemon (`serve`) restaura o automático sozinho ao iniciar
@@ -98,7 +138,8 @@ sistema é `pt_*`).
 | `POST` | `/api/auto` | volta ao automático; exige o token |
 
 Escritas exigem o cabeçalho `X-FanForge-Token` (o token é gravado em `/run/fanforge/token`, modo
-`0600`). Os erros são JSON: `{"error": "<código>", "message": "<texto>"}`.
+`0600`). O `GET /api/status` também informa `writable`: se o token enviado na requisição é aceito.
+Os erros são JSON: `{"error": "<código>", "message": "<texto>"}`.
 
 ## Segurança
 
@@ -136,7 +177,7 @@ Os testes usam uma árvore sysfs falsa num diretório temporário (`tests/fakesy
 daemon/fanforge/   acesso ao sysfs, regras de segurança, API HTTP, CLI, config, i18n
 daemon/tests/      testes unitários com sysfs falso
 experiments/       scripts de teste de velocidade e de estresse, e as execuções registradas
-packaging/         unit systemd e instalador (veja docs/INSTALL.md), exemplo de modprobe
+packaging/         unit systemd, instalador e driver no boot (veja docs/INSTALL.md, docs/DRIVER.md)
 web/               interface Vue (gerada em web/dist)
 branding/          fontes do logo e dos ícones; `python3 branding/make_icons.py` os regenera
 ```
@@ -151,8 +192,8 @@ A documentação técnica está em inglês:
 
 - [Arquitetura](docs/ARCHITECTURE.md): componentes, API, fluxo de segurança
 - [Segurança](docs/SECURITY.md): regras de segurança térmica e da API
-- [Driver](docs/DRIVER.md): compilar e carregar o Linuwu-Sense sem `make install`
-- [Instalar como serviço](docs/INSTALL.md): unit systemd, instalador, desinstalação
+- [Driver](docs/DRIVER.md): compilar e carregar o Linuwu-Sense sem `make install`, e no boot com DKMS
+- [Instalar como serviço](docs/INSTALL.md): unit systemd, instalador, atualização, problemas comuns
 - [Hardware de referência](docs/HARDWARE-AN515-54.md): o AN515-54 e sua interface sysfs
 - [Experimentos](docs/EXPERIMENTS.md): o que foi medido e o que significa
 - [Roadmap](docs/ROADMAP.md) e [rascunho do PR upstream](docs/PR-UPSTREAM.md)

@@ -27,6 +27,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--config", help="optional TOML config file")
     p.add_argument("--sysfs-root", help="sysfs root (for testing without hardware)")
     p.add_argument("--limit", type=float, help="coretemp_pkg limit in degrees C")
+    p.add_argument(
+        "--hot-action", choices=("auto", "max"),
+        help="when too hot: return to automatic (default) or force 100%%",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("status", help="show temperatures and state (read-only)")
@@ -51,15 +55,17 @@ def main(argv: list[str] | None = None) -> int:
         cfg.sysfs_root = args.sysfs_root
     if args.limit is not None:
         cfg.limit_c = args.limit
-
-    ctl = FanController(
-        Sysfs(cfg.sysfs_root),
-        limit_c=cfg.limit_c,
-        hard_limit_c=cfg.hard_limit_c,
-        sustain_ticks=cfg.sustain_ticks,
-    )
+    if args.hot_action:
+        cfg.hot_action = args.hot_action
 
     try:
+        ctl = FanController(
+            Sysfs(cfg.sysfs_root),
+            limit_c=cfg.limit_c,
+            hard_limit_c=cfg.hard_limit_c,
+            sustain_ticks=cfg.sustain_ticks,
+            hot_action=cfg.hot_action,
+        )
         if args.cmd == "status":
             print(json.dumps(status_payload(ctl), indent=2))
             return 0

@@ -1,4 +1,4 @@
-"""Configuração do daemon (TOML opcional, stdlib `tomllib`)."""
+"""Daemon configuration (optional TOML file, stdlib `tomllib`)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from .i18n import t
 from .safety import DEFAULT_HARD_LIMIT_C, DEFAULT_LIMIT_C, DEFAULT_SUSTAIN_TICKS
 
 
@@ -28,6 +29,6 @@ class Config:
         known = {f.name for f in fields(cls)}
         for key, value in data.items():
             if key not in known:
-                raise ValueError(f"opção desconhecida no config: {key}")
+                raise ValueError(t("unknown_option", key=key))
             setattr(cfg, key, value)
         return cfg

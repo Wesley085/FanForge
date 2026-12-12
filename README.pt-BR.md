@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="branding/logo.png" alt="FanForge" width="420">
+</p>
+
 # FanForge
 
 Controle de ventoinhas e monitoramento para notebooks **Acer Nitro** no Linux — uma alternativa open source ao NitroSense.
@@ -19,11 +23,11 @@ módulo comunitário [Linuwu-Sense](https://github.com/PXDiv/Div-Linuwu-Sense) (
 pelo sysfs:
 
 ```
- interface web (Vue, planejada) --HTTP 127.0.0.1--> daemon Python --sysfs--> Linuwu-Sense --WMI--> BIOS/EC
+ interface web (Vue) --HTTP 127.0.0.1--> daemon Python --sysfs--> Linuwu-Sense --WMI--> BIOS/EC
 ```
 
 - `daemon/` — lê sensores, aplica as regras de segurança e controla as fans. Python 3.11+, só biblioteca padrão.
-- `web/` — interface web local (planejada).
+- `web/` — interface web local (Vue 3 + Vite + Tailwind), servida pelo daemon; veja `web/README.md`.
 - O módulo de kernel é instalado à parte. O FanForge não usa o `make install` dele.
 
 ## Status
@@ -133,7 +137,8 @@ daemon/fanforge/   acesso ao sysfs, regras de segurança, API HTTP, CLI, config,
 daemon/tests/      testes unitários com sysfs falso
 experiments/       scripts de teste de velocidade e de estresse, e as execuções registradas
 packaging/         exemplos de unit systemd e modprobe (não instalados)
-web/               interface Vue planejada
+web/               interface Vue (gerada em web/dist)
+branding/          fontes do logo e dos ícones; `python3 branding/make_icons.py` os regenera
 ```
 
 Os scripts de `experiments/` mudam a velocidade das fans e (o de estresse) carregam a CPU. Leia o

@@ -140,6 +140,16 @@ The scripts in `experiments/` change fan speeds and (for the stress test) load t
 header of each script before running it. The `.log` files from the first runs are the raw,
 unedited output and are in Portuguese.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): components, API, safety flow
+- [Security](docs/SECURITY.md): thermal and API safety rules
+- [Driver setup](docs/DRIVER.md): building and loading Linuwu-Sense without `make install`
+- [Reference hardware](docs/HARDWARE-AN515-54.md): the AN515-54 and its sysfs interface
+- [Experiments](docs/EXPERIMENTS.md): what was measured and what it means
+- [Roadmap](docs/ROADMAP.md) and [upstream PR draft](docs/PR-UPSTREAM.md)
+- [Contributing](CONTRIBUTING.md) and [handoff notes](docs/HANDOFF.md)
+
 ## Disclaimer
 
 FanForge is an independent, unofficial project with no affiliation with Acer. "Acer", "Nitro",

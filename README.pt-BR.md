@@ -139,6 +139,18 @@ Os scripts de `experiments/` mudam a velocidade das fans e (o de estresse) carre
 cabeçalho de cada script antes de rodar. Os arquivos `.log` das primeiras execuções são a saída bruta,
 sem edição, e estão em português.
 
+## Documentação
+
+A documentação técnica está em inglês:
+
+- [Arquitetura](docs/ARCHITECTURE.md): componentes, API, fluxo de segurança
+- [Segurança](docs/SECURITY.md): regras de segurança térmica e da API
+- [Driver](docs/DRIVER.md): compilar e carregar o Linuwu-Sense sem `make install`
+- [Hardware de referência](docs/HARDWARE-AN515-54.md): o AN515-54 e sua interface sysfs
+- [Experimentos](docs/EXPERIMENTS.md): o que foi medido e o que significa
+- [Roadmap](docs/ROADMAP.md) e [rascunho do PR upstream](docs/PR-UPSTREAM.md)
+- [Como contribuir](CONTRIBUTING.md) e [notas de handoff](docs/HANDOFF.md)
+
 ## Aviso legal
 
 O FanForge é um projeto independente e não oficial, sem vínculo com a Acer. "Acer", "Nitro",

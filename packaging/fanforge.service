@@ -1,0 +1,52 @@
+# FanForge systemd unit. Installed by packaging/install.sh (see docs/INSTALL.md).
+[Unit]
+Description=FanForge (Acer Nitro fan control)
+Documentation=https://github.com/Wesley085/FanForge
+# The Linuwu-Sense module is still loaded by hand (docs/DRIVER.md). While it is absent the
+# unit is skipped quietly instead of failing; start it again once the module is loaded.
+ConditionPathExists=/sys/module/linuwu_sense
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/opt/fanforge/lib PYTHONDONTWRITEBYTECODE=1
+# --no-print-token keeps the token out of the journal; get the address with `sudo fanforge url`.
+ExecStart=/usr/bin/python3 -m fanforge serve --web-dir /opt/fanforge/web --no-print-token
+# A manual speed persists in the firmware: always hand the fans back to automatic when the service
+# stops, even if the daemon was killed. The leading "-" keeps a missing driver from failing the stop.
+ExecStopPost=-/usr/bin/python3 -m fanforge auto
+Restart=on-failure
+RestartSec=3
+# Exit code 3 means the driver is not loaded: retrying would not help.
+RestartPreventExitStatus=3
+RuntimeDirectory=fanforge
+RuntimeDirectoryMode=0700
+UMask=0077
+
+# Hardening. /sys must stay writable (the fan speed is written there), so ProtectKernelTunables
+# is deliberately not set.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+PrivateDevices=yes
+ProtectProc=invisible
+# Writing the fan speed needs no privilege beyond being root; keep DAC override as a margin and drop the rest.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

@@ -5,9 +5,13 @@ Endpoints:
   POST /api/fan {"cpu","gpu"} -> set speeds (requires token)
   POST /api/auto              -> back to automatic (requires token)
 
-Protections: loopback-only bind, Host header check (against DNS rebinding) and a
+It also serves the built web interface (static files) from the same origin.
+
+Protections: loopback-only bind, Host header check (against DNS rebinding), a
 token in `X-FanForge-Token` for every write (against CSRF from pages open in the
-browser). See docs/SECURITY.md.
+browser), an Origin check on writes, and strict headers on static files. The token
+is never served: `fanforge serve` prints a URL with it in the fragment. See
+docs/SECURITY.md.
 
 Errors are JSON: {"error": "<stable_code>", "message": "<localized text>"}.
 """
@@ -20,10 +24,34 @@ import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .i18n import t
 from .safety import FanController, SafetyError
 from .sysfs import DriverNotLoaded
+
+
+_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+    ".map": "application/json",
+}
+_CSP = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+)
+
+
+def find_web_dir(configured: str = "") -> Path | None:
+    """The built web interface: the configured path, else web/dist in the repository."""
+    cand = Path(configured) if configured else Path(__file__).resolve().parents[2] / "web" / "dist"
+    return cand.resolve() if (cand / "index.html").is_file() else None
 
 
 def make_token(token_file: str | None) -> str:
@@ -52,10 +80,16 @@ def status_payload(ctl: FanController) -> dict:
 
 
 def build_server(
-    ctl: FanController, token: str, host: str = "127.0.0.1", port: int = 8765
+    ctl: FanController,
+    token: str,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    web_dir: Path | None = None,
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "::1", "localhost"):
         raise ValueError("the server may only listen on loopback")
+
+    root = web_dir.resolve() if web_dir else None
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fanforge"
@@ -79,6 +113,35 @@ def build_server(
         def _error(self, http_code: int, code: str, message: str | None = None) -> None:
             self._send(http_code, {"error": code, "message": message or t(code)})
 
+        def _same_origin(self) -> bool:
+            """Writes from a browser must come from this very server (when Origin is sent)."""
+            origin = self.headers.get("Origin")
+            if origin is None:
+                return True  # non-browser client (the token still applies)
+            return urlsplit(origin).hostname in ("127.0.0.1", "localhost", "::1") and (
+                urlsplit(origin).port == self.server.server_address[1]
+            )
+
+        def _static(self) -> None:
+            if root is None:
+                return self._error(404, "not_found")
+            rel = urlsplit(self.path).path.lstrip("/") or "index.html"
+            f = (root / rel).resolve()
+            if not f.is_relative_to(root) or not f.is_file():
+                if "." in rel.rsplit("/", 1)[-1]:
+                    return self._error(404, "not_found")
+                f = root / "index.html"  # client-side routes fall back to the app
+            data = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", _MIME.get(f.suffix, "application/octet-stream"))
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", _CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(data)
+
         def _authorized(self) -> bool:
             sent = self.headers.get("X-FanForge-Token") or ""
             return hmac.compare_digest(sent, token)
@@ -91,11 +154,15 @@ def build_server(
                     return self._send(200, status_payload(ctl))
                 except DriverNotLoaded as e:
                     return self._error(503, "driver_not_loaded", str(e))
-            self._error(404, "not_found")
+            if self.path.startswith("/api/"):
+                return self._error(404, "not_found")
+            self._static()
 
         def do_POST(self) -> None:
             if not self._allowed_host():
                 return self._error(403, "invalid_host")
+            if not self._same_origin():
+                return self._error(403, "invalid_origin")
             if not self._authorized():
                 return self._error(403, "invalid_token")
             try:

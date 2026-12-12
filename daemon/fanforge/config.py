@@ -25,6 +25,7 @@ class Config:
     poll_interval: float = 2.0
     token_file: str = "/run/fanforge/token"
     sysfs_root: str = "/"
+    web_dir: str = ""  # built web interface; empty = web/dist next to the repository, if present
 
     @classmethod
     def load(cls, path: str | None) -> "Config":

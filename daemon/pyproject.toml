@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fanforge"
+version = "0.1.0"
+description = "Controle de ventoinhas e monitoramento para Acer Nitro no Linux (via Linuwu-Sense)"
+readme = "../README.md"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+dependencies = []  # somente biblioteca padrão, de propósito
+
+[project.scripts]
+fanforge = "fanforge.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["fanforge*"]

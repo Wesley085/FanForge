@@ -4,6 +4,10 @@ Description=FanForge (Acer Nitro fan control)
 Documentation=https://github.com/Wesley085/FanForge
 # The Linuwu-Sense module is still loaded by hand (docs/DRIVER.md). While it is absent the
 # unit is skipped quietly instead of failing; start it again once the module is loaded.
+# If the driver setup is installed (packaging/install-driver.sh), starting this service also loads the driver;
+# without it these two lines are ignored.
+Wants=fanforge-driver.service
+After=fanforge-driver.service
 ConditionPathExists=/sys/module/linuwu_sense
 
 [Service]

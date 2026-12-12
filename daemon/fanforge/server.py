@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import os
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,13 +55,33 @@ def find_web_dir(configured: str = "") -> Path | None:
     return cand.resolve() if (cand / "index.html").is_file() else None
 
 
+def _reusable_token(p: Path) -> str | None:
+    """The token of a previous run of this boot, if the file is still trustworthy."""
+    try:
+        st = p.stat()
+        if not p.is_file() or p.is_symlink() or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+            return None
+        token = p.read_text().strip()
+    except OSError:
+        return None
+    return token if len(token) >= 24 and token.isascii() and token.replace("-", "").replace("_", "").isalnum() else None
+
+
 def make_token(token_file: str | None) -> str:
-    token = secrets.token_urlsafe(24)
+    """Token for this run. It is reused while the token file (in /run, so per boot) is still valid, so a
+    restart or crash of the service does not invalidate the pages that are already open."""
     if token_file:
         p = Path(token_file)
+        existing = _reusable_token(p)
+        if existing:
+            return existing
+    token = secrets.token_urlsafe(24)
+    if token_file:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(token)
-        p.chmod(0o600)
+        p.unlink(missing_ok=True)
+        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(token)
     return token
 
 
@@ -151,7 +172,9 @@ def build_server(
                 return self._error(403, "invalid_host")
             if self.path == "/api/status":
                 try:
-                    return self._send(200, status_payload(ctl))
+                    # `writable` tells the page whether the token it holds is accepted, so it can say so
+                    # before the user tries to change something. It reveals nothing but a yes/no.
+                    return self._send(200, {**status_payload(ctl), "writable": self._authorized()})
                 except DriverNotLoaded as e:
                     return self._error(503, "driver_not_loaded", str(e))
             if self.path.startswith("/api/"):
@@ -168,12 +191,12 @@ def build_server(
             try:
                 if self.path == "/api/auto":
                     ctl.restore_auto()
-                    return self._send(200, status_payload(ctl))
+                    return self._send(200, {**status_payload(ctl), "writable": True})
                 if self.path == "/api/fan":
                     n = min(int(self.headers.get("Content-Length") or 0), 1024)
                     body = json.loads(self.rfile.read(n) or b"{}")
                     ctl.set_fans(body.get("cpu"), body.get("gpu"))
-                    return self._send(200, status_payload(ctl))
+                    return self._send(200, {**status_payload(ctl), "writable": True})
                 return self._error(404, "not_found")
             except (ValueError, json.JSONDecodeError) as e:
                 self._error(400, "invalid_input", str(e))

@@ -24,6 +24,9 @@ RestartSec=3
 RestartPreventExitStatus=3
 RuntimeDirectory=fanforge
 RuntimeDirectoryMode=0700
+# Keep /run/fanforge (and the token in it) when the service stops or restarts: the token then stays valid until
+# the next boot, so pages that are already open keep working after a restart.
+RuntimeDirectoryPreserve=yes
 UMask=0077
 
 # Hardening. /sys must stay writable (the fan speed is written there), so ProtectKernelTunables

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fanforge.safety import FanController, SafetyError
 from fanforge.server import build_server
-from fanforge.sysfs import DriverNotLoaded, Sysfs
+from fanforge.sysfs import MODULE_DIR, DriverNotLoaded, Sysfs, Temps
 
 from fakesys import fan_file, make_fake_sysfs, set_pkg
 
@@ -22,87 +22,88 @@ class Base(unittest.TestCase):
 
 
 class SysfsTests(Base):
-    def test_le_temperaturas(self):
+    def test_reads_temperatures(self):
         t = Sysfs(self.root).read_temps()
         self.assertEqual(t.coretemp_pkg, 55.0)
         self.assertEqual(t.acer, (58.0, 56.0, 66.0))
 
-    def test_driver_ausente(self):
+    def test_driver_missing(self):
         with tempfile.TemporaryDirectory() as d:
             root = make_fake_sysfs(Path(d), driver=False)
             with self.assertRaises(DriverNotLoaded):
                 Sysfs(root).fan_speed_path()
 
-    def test_versao(self):
+    def test_driver_version(self):
         self.assertEqual(Sysfs(self.root).driver_version(), "25.701")
 
 
 class SafetyTests(Base):
-    def test_start_envia_auto_explicito(self):
-        (self.root / "sys/module/linuwu_sense/drivers/platform:acer-wmi/acer-wmi/nitro_sense/fan_speed").write_text("100,100\n")
+    def test_start_sends_explicit_auto(self):
+        (self.root / MODULE_DIR / "nitro_sense/fan_speed").write_text("100,100\n")
         self.ctl.start(install_handlers=False)
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_set_valido(self):
+    def test_valid_set(self):
         self.ctl.set_fans(40, 60)
         self.assertEqual(fan_file(self.root), "40,60")
         self.assertFalse(self.ctl.requested.is_auto)
 
-    def test_faixa_invalida(self):
+    def test_rejects_invalid_values(self):
         for bad in [(101, 0), (-1, 10), ("a", 10), (None, 10), (True, 10), (10.5, 10)]:
             with self.assertRaises(ValueError, msg=str(bad)):
                 self.ctl.set_fans(*bad)
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_recusa_manual_acima_do_limite_e_volta_ao_auto(self):
+    def test_refuses_manual_above_limit_and_reverts_to_auto(self):
         set_pkg(self.root, 85)
         with self.assertRaises(SafetyError):
             self.ctl.set_fans(40, 40)
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_auto_sempre_permitido_acima_do_limite(self):
+    def test_auto_is_always_allowed_above_limit(self):
         self.ctl.set_fans(50, 50)
         set_pkg(self.root, 90)
         self.ctl.set_fans(0, 0)
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_watchdog_intervem_so_se_sustentado(self):
+    def test_watchdog_intervenes_only_when_sustained(self):
         self.ctl.set_fans(40, 40)
         self.assertFalse(self.ctl.watchdog_tick())
         set_pkg(self.root, 82)
         self.assertFalse(self.ctl.watchdog_tick())
         self.assertFalse(self.ctl.watchdog_tick())
-        self.assertTrue(self.ctl.watchdog_tick())  # 3o tick seguido acima do limite
+        self.assertTrue(self.ctl.watchdog_tick())  # 3rd consecutive tick over the limit
         self.assertEqual(fan_file(self.root), "0,0")
         self.assertTrue(self.ctl.requested.is_auto)
 
-    def test_watchdog_ignora_pico_isolado(self):
+    def test_watchdog_ignores_isolated_spikes(self):
         self.ctl.set_fans(40, 40)
-        for t in (60, 92, 61, 91, 60, 90, 62):  # picos de turbo, nunca sustentados
-            set_pkg(self.root, t)
-            self.assertFalse(self.ctl.watchdog_tick(), msg=f"t={t}")
+        for temp in (60, 92, 61, 91, 60, 90, 62):  # turbo spikes, never sustained
+            set_pkg(self.root, temp)
+            self.assertFalse(self.ctl.watchdog_tick(), msg=f"temp={temp}")
         self.assertEqual(fan_file(self.root), "40,40")
 
-    def test_watchdog_limite_duro_imediato(self):
+    def test_watchdog_hard_limit_is_immediate(self):
         self.ctl.set_fans(40, 40)
         set_pkg(self.root, 96)
         self.assertTrue(self.ctl.watchdog_tick())
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_set_fans_ignora_pico_unico_mas_barra_calor_real(self):
+    def test_set_fans_ignores_single_spike_but_blocks_real_heat(self):
         class Spiky(Sysfs):
             seq = iter([92.0, 55.0, 56.0])
+
             def read_temps(self):
-                from fanforge.sysfs import Temps
                 return Temps(next(self.seq), ())
+
         ctl = FanController(Spiky(self.root), limit_c=80, sample_delay=0)
-        ctl.set_fans(40, 40)  # mediana 56 -> permitido
+        ctl.set_fans(40, 40)  # median 56 -> allowed
         self.assertEqual(fan_file(self.root), "40,40")
         set_pkg(self.root, 85)
         with self.assertRaises(SafetyError):
-            self.ctl.set_fans(40, 40)  # 85 estável -> barrado
+            self.ctl.set_fans(40, 40)  # stable 85 -> blocked
 
-    def test_watchdog_ignora_quando_auto(self):
+    def test_watchdog_ignores_auto_mode(self):
         set_pkg(self.root, 95)
         self.assertFalse(self.ctl.watchdog_tick())
 
@@ -133,37 +134,39 @@ class ServerTests(Base):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
-    def test_status_sem_rpm(self):
+    def test_status_has_no_rpm(self):
         code, data = self.req("/api/status")
         self.assertEqual(code, 200)
         self.assertEqual(data["coretemp_pkg"], 55.0)
         self.assertNotIn("rpm", json.dumps(data).lower())
 
-    def test_escrita_exige_token(self):
-        code, _ = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40})
+    def test_write_requires_token(self):
+        code, data = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40})
         self.assertEqual(code, 403)
+        self.assertEqual(data["error"], "invalid_token")
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_escrita_com_token(self):
-        code, data = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40}, token=self.token)
+    def test_write_with_token(self):
+        code, _ = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40}, token=self.token)
         self.assertEqual(code, 200)
         self.assertEqual(fan_file(self.root), "40,40")
         code, _ = self.req("/api/auto", "POST", {}, token=self.token)
         self.assertEqual(code, 200)
         self.assertEqual(fan_file(self.root), "0,0")
 
-    def test_host_invalido(self):
-        code, _ = self.req("/api/status", host="evil.example.com")
+    def test_rejects_foreign_host(self):
+        code, data = self.req("/api/status", host="evil.example.com")
         self.assertEqual(code, 403)
+        self.assertEqual(data["error"], "invalid_host")
 
-    def test_valor_invalido_400_e_limite_409(self):
-        code, _ = self.req("/api/fan", "POST", {"cpu": 500, "gpu": 1}, token=self.token)
-        self.assertEqual(code, 400)
+    def test_invalid_value_is_400_and_limit_is_409(self):
+        code, data = self.req("/api/fan", "POST", {"cpu": 500, "gpu": 1}, token=self.token)
+        self.assertEqual((code, data["error"]), (400, "invalid_input"))
         set_pkg(self.root, 88)
-        code, _ = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40}, token=self.token)
-        self.assertEqual(code, 409)
+        code, data = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40}, token=self.token)
+        self.assertEqual((code, data["error"]), (409, "too_hot"))
 
-    def test_status_sem_driver_da_503(self):
+    def test_status_without_driver_is_503(self):
         with tempfile.TemporaryDirectory() as d:
             ctl = FanController(Sysfs(make_fake_sysfs(Path(d), driver=False)))
             srv = build_server(ctl, "x", port=0)
@@ -172,11 +175,12 @@ class ServerTests(Base):
             self.addCleanup(srv.shutdown)
             try:
                 urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/api/status")
-                self.fail("esperava 503")
+                self.fail("expected 503")
             except urllib.error.HTTPError as e:
                 self.assertEqual(e.code, 503)
+                self.assertEqual(json.load(e)["error"], "driver_not_loaded")
 
-    def test_bind_so_loopback(self):
+    def test_loopback_only(self):
         with self.assertRaises(ValueError):
             build_server(self.ctl, "x", host="0.0.0.0", port=0)
 

@@ -1,4 +1,4 @@
-"""Cria uma árvore sysfs falsa para testes sem hardware."""
+"""Builds a fake sysfs tree for hardware-free tests."""
 
 from __future__ import annotations
 

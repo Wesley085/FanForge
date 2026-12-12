@@ -1,4 +1,9 @@
-"""CLI: python3 -m fanforge {status,set,auto,serve}"""
+"""CLI: python3 -m fanforge {status,set,auto,serve}
+
+Exit codes: 0 ok, 1 invalid input, 2 safety limit, 3 driver not loaded,
+4 permission denied.
+Messages follow FANFORGE_LANG / LANG (English by default, Portuguese if "pt").
+"""
 
 from __future__ import annotations
 
@@ -10,6 +15,7 @@ import time
 
 from . import __version__
 from .config import Config
+from .i18n import t
 from .safety import FanController, SafetyError
 from .server import build_server, make_token, start_watchdog, status_payload
 from .sysfs import DriverNotLoaded, Sysfs
@@ -18,24 +24,24 @@ from .sysfs import DriverNotLoaded, Sysfs
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="fanforge", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
-    p.add_argument("--config", help="arquivo TOML opcional")
-    p.add_argument("--sysfs-root", help="raiz do sysfs (para testes sem hardware)")
-    p.add_argument("--limit", type=float, help="limite de coretemp_pkg em °C")
+    p.add_argument("--config", help="optional TOML config file")
+    p.add_argument("--sysfs-root", help="sysfs root (for testing without hardware)")
+    p.add_argument("--limit", type=float, help="coretemp_pkg limit in degrees C")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("status", help="mostra temperaturas e estado (somente leitura)")
+    sub.add_parser("status", help="show temperatures and state (read-only)")
 
-    s = sub.add_parser("set", help="define velocidades 0-100 (0 0 = automático)")
+    s = sub.add_parser("set", help="set speeds 0-100 (0 0 = automatic)")
     s.add_argument("cpu", type=int)
     s.add_argument("gpu", type=int)
     s.add_argument(
         "--for", dest="seconds", type=float,
-        help="volta ao automático depois de N segundos (recomendado)",
+        help="return to automatic after N seconds (recommended)",
     )
 
-    sub.add_parser("auto", help="volta ao automático (envia 0,0 explícito)")
+    sub.add_parser("auto", help="return to automatic (sends an explicit 0,0)")
 
-    sv = sub.add_parser("serve", help="API local em 127.0.0.1 para a interface web")
+    sv = sub.add_parser("serve", help="local API on 127.0.0.1 for the web interface")
     sv.add_argument("--port", type=int)
     sv.add_argument("--token-file")
 
@@ -60,24 +66,21 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.cmd == "auto":
             ctl.restore_auto()
-            print("automático (0,0) enviado")
+            print(t("auto_sent"))
             return 0
 
         if args.cmd == "set":
             timed = bool(args.seconds) and not (args.cpu == 0 and args.gpu == 0)
             if timed:
-                ctl.start(install_handlers=True)  # registra volta ao auto na saída
+                ctl.start(install_handlers=True)  # registers the revert-on-exit hook
             ctl.set_fans(args.cpu, args.gpu)
             if timed:
-                print(f"{args.cpu},{args.gpu} por {args.seconds:g}s (Ctrl+C volta ao auto)")
+                print(t("timed_set", cpu=args.cpu, gpu=args.gpu, seconds=args.seconds))
                 time.sleep(args.seconds)
                 ctl.restore_auto()
-                print("de volta ao automático")
+                print(t("back_to_auto"))
             elif not ctl.requested.is_auto:
-                print(
-                    "AVISO: a velocidade fica gravada no firmware até você rodar "
-                    "`fanforge auto` (sobrevive a rmmod). Prefira --for N."
-                )
+                print(t("persist_warning"))
             return 0
 
         if args.cmd == "serve":
@@ -85,12 +88,12 @@ def main(argv: list[str] | None = None) -> int:
                 cfg.port = args.port
             if args.token_file:
                 cfg.token_file = args.token_file
-            ctl.start()  # 0,0 ao iniciar e ao sair
+            ctl.start()  # 0,0 on start and on exit
             token = make_token(cfg.token_file)
             srv = build_server(ctl, token, port=cfg.port)
             stop = threading.Event()
             start_watchdog(ctl, cfg.poll_interval, stop)
-            print(f"fanforge em http://127.0.0.1:{cfg.port}  token: {cfg.token_file}")
+            print(t("listening", port=cfg.port, token_file=cfg.token_file))
             try:
                 srv.serve_forever()
             finally:
@@ -98,16 +101,16 @@ def main(argv: list[str] | None = None) -> int:
                 ctl.restore_auto()
             return 0
     except DriverNotLoaded as e:
-        print(f"erro: {e}", file=sys.stderr)
+        print(t("error", msg=e), file=sys.stderr)
         return 3
     except SafetyError as e:
-        print(f"segurança: {e}", file=sys.stderr)
+        print(t("safety", msg=e), file=sys.stderr)
         return 2
     except PermissionError as e:
-        print(f"sem permissão ({e.filename}); escrever em fan_speed exige root", file=sys.stderr)
+        print(t("permission_denied", path=e.filename), file=sys.stderr)
         return 4
     except ValueError as e:
-        print(f"erro: {e}", file=sys.stderr)
+        print(t("error", msg=e), file=sys.stderr)
         return 1
     return 1
 

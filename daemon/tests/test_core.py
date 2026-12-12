@@ -183,6 +183,18 @@ class ServerTests(Base):
         self.assertEqual(data["coretemp_pkg"], 55.0)
         self.assertNotIn("rpm", json.dumps(data).lower())
 
+    def test_status_tells_whether_the_token_is_accepted(self):
+        def status(token=None):
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/status")
+            if token:
+                r.add_header("X-FanForge-Token", token)
+            with urllib.request.urlopen(r) as resp:
+                return json.load(resp)["writable"]
+
+        self.assertTrue(status(self.token))
+        self.assertFalse(status("an-old-token"))
+        self.assertFalse(status())
+
     def test_write_requires_token(self):
         code, data = self.req("/api/fan", "POST", {"cpu": 40, "gpu": 40})
         self.assertEqual(code, 403)
@@ -340,7 +352,101 @@ class CliUrlTests(Base):
         self.assertEqual(out.strip(), "http://127.0.0.1:9999/#token=abc123")
 
     def test_url_without_token_file_fails_cleanly(self):
-        code, out, err = self.run_cli("url", "--token-file", str(Path(self._tmp.name) / "nope"))
+        code, out, err = self.run_cli("url", "--wait", "0", "--token-file", str(Path(self._tmp.name) / "nope"))
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
         self.assertIn("nope", err)
+
+    def test_url_waits_for_a_service_that_is_still_starting(self):
+        import time
+
+        tok = Path(self._tmp.name) / "late-token"
+
+        def appear():
+            time.sleep(0.6)
+            tok.write_text("late123\n")
+
+        threading.Thread(target=appear, daemon=True).start()
+        started = time.monotonic()
+        code, out, _ = self.run_cli("url", "--wait", "5", "--token-file", str(tok), "--port", "9999")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), "http://127.0.0.1:9999/#token=late123")
+        self.assertLess(time.monotonic() - started, 4)
+
+
+class TokenTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.file = Path(self._tmp.name) / "run" / "token"
+
+    def test_creates_a_private_token_file(self):
+        from fanforge.server import make_token
+
+        tok = make_token(str(self.file))
+        self.assertGreaterEqual(len(tok), 24)
+        self.assertEqual(self.file.read_text(), tok)
+        self.assertEqual(self.file.stat().st_mode & 0o777, 0o600)
+
+    def test_reuses_the_token_of_a_previous_run(self):
+        from fanforge.server import make_token
+
+        first = make_token(str(self.file))
+        self.assertEqual(make_token(str(self.file)), first)
+
+    def test_does_not_trust_a_file_others_can_read(self):
+        from fanforge.server import make_token
+
+        first = make_token(str(self.file))
+        self.file.chmod(0o644)
+        second = make_token(str(self.file))
+        self.assertNotEqual(second, first)
+        self.assertEqual(self.file.stat().st_mode & 0o777, 0o600)
+
+    def test_does_not_trust_a_malformed_file(self):
+        from fanforge.server import make_token
+
+        for junk in ("", "short", "has spaces and is long enough to pass the length check!", "caf\u00e9" * 10):
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            self.file.write_text(junk)
+            self.file.chmod(0o600)
+            tok = make_token(str(self.file))
+            self.assertNotEqual(tok, junk.strip())
+            self.assertEqual(self.file.read_text(), tok)
+
+    def test_does_not_follow_a_symlink(self):
+        from fanforge.server import make_token
+
+        real = Path(self._tmp.name) / "real"
+        real.write_text("A" * 30)
+        real.chmod(0o600)
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.symlink_to(real)
+        tok = make_token(str(self.file))
+        self.assertNotEqual(tok, "A" * 30)
+        self.assertFalse(self.file.is_symlink())
+        self.assertEqual(real.read_text(), "A" * 30)
+
+
+class PortBusyTests(Base):
+    def test_second_serve_leaves_the_fans_alone_and_fails_cleanly(self):
+        import contextlib
+        import io
+        import socket
+
+        from fanforge.__main__ import main
+
+        busy = socket.socket()
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        self.addCleanup(busy.close)
+        port = busy.getsockname()[1]
+        self.ctl.set_fans(60, 60)  # what "the first instance" had set
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--sysfs-root", str(self.root), "serve", "--port", str(port),
+                         "--token-file", str(Path(self._tmp.name) / "tok")])
+        self.assertEqual(code, 1)
+        self.assertIn(str(port), err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertEqual(fan_file(self.root), "60,60")  # untouched

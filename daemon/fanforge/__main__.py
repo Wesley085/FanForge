@@ -63,6 +63,10 @@ def main(argv: list[str] | None = None) -> int:
     ur = sub.add_parser("url", help="print the interface address with the token of a running daemon")
     ur.add_argument("--port", type=int)
     ur.add_argument("--token-file")
+    ur.add_argument(
+        "--wait", type=float, default=5.0,
+        help="seconds to wait for a service that is still starting (default 5)",
+    )
 
     args = p.parse_args(argv)
     cfg = Config.load(args.config)
@@ -84,12 +88,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "url":
             port = args.port or cfg.port
             token_file = args.token_file or cfg.token_file
-            try:
-                with open(token_file) as f:
-                    token = f.read().strip()
-            except FileNotFoundError:
-                print(t("token_missing", path=token_file), file=sys.stderr)
-                return 1
+            deadline = time.monotonic() + max(args.wait, 0.0)
+            while True:
+                try:
+                    with open(token_file) as f:
+                        token = f.read().strip()
+                    if token:
+                        break
+                except FileNotFoundError:
+                    pass
+                if time.monotonic() >= deadline:
+                    print(t("token_missing", path=token_file), file=sys.stderr)
+                    return 1
+                time.sleep(0.25)
             print(f"http://127.0.0.1:{port}/#token={token}")
             return 0
 
@@ -124,9 +135,14 @@ def main(argv: list[str] | None = None) -> int:
             if args.web_dir:
                 cfg.web_dir = args.web_dir
             web_dir = find_web_dir(cfg.web_dir)
-            ctl.start()  # 0,0 on start and on exit
             token = make_token(cfg.token_file)
-            srv = build_server(ctl, token, port=cfg.port, web_dir=web_dir)
+            try:
+                srv = build_server(ctl, token, port=cfg.port, web_dir=web_dir)
+            except OSError as e:
+                # Bind BEFORE touching the fans: a second instance must not reset the speed the first one set.
+                print(t("cannot_listen", port=cfg.port, err=e.strerror or e), file=sys.stderr)
+                return 1
+            ctl.start()  # 0,0 on start and on exit
             stop = threading.Event()
             start_watchdog(ctl, cfg.poll_interval, stop)
             print(t("listening", port=cfg.port, token_file=cfg.token_file), flush=True)

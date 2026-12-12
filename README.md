@@ -202,6 +202,7 @@ unedited output and are in Portuguese.
 - [Experiments](docs/EXPERIMENTS.md): what was measured and what it means
 - [Roadmap](docs/ROADMAP.md) and [upstream PR draft](docs/PR-UPSTREAM.md)
 - [Contributing](CONTRIBUTING.md) and [handoff notes](docs/HANDOFF.md)
+- [Third-party software and licenses](THIRD-PARTY.md)
 
 ## Disclaimer
 

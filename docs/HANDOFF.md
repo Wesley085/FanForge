@@ -36,8 +36,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 - Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 51 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
 - Hardware validated: see `EXPERIMENTS.md`.
-- Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
-  `backup/with-docs` holds the earlier history and can be deleted.
+- Repository: <https://github.com/Wesley085/FanForge> (public), branch `main`.
 - Done and verified on the AN515-54: daemon, `hot_action`, the Vue panel, the systemd service (including `kill -9`
   handing the fans back to automatic), and the driver at boot (DKMS build, swap, and a reboot with both services
   enabled coming up by themselves).

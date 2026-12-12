@@ -203,6 +203,7 @@ A documentação técnica está em inglês:
 - [Experimentos](docs/EXPERIMENTS.md): o que foi medido e o que significa
 - [Roadmap](docs/ROADMAP.md) e [rascunho do PR upstream](docs/PR-UPSTREAM.md)
 - [Como contribuir](CONTRIBUTING.md) e [notas de handoff](docs/HANDOFF.md)
+- [Software e licenças de terceiros](THIRD-PARTY.md) (em inglês)
 
 ## Aviso legal
 

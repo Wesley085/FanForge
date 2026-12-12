@@ -29,7 +29,14 @@ A badly controlled fan can overheat the laptop, and a root service with a local 
 - Writes require a token (`X-FanForge-Token`), generated on every start and stored with mode `0600` in
   `/run/fanforge/token`. This stops a page open in the browser from sending commands (CSRF).
 - Input is validated: integers from 0 to 100; the request body is capped at 1 KiB.
-- Open decision: how the browser UI obtains the token without exposing it (see `ROADMAP.md`).
+- **The token is never served.** `fanforge serve` prints an address with the token in the URL *fragment*
+  (`http://127.0.0.1:8765/#token=...`); the fragment is never sent to the server, logs or `Referer`, and the UI keeps
+  it in `sessionStorage` and removes it from the address bar. Without it the UI is read-only.
+- Writes from a browser must also pass an **Origin check** (`invalid_origin`, 403).
+- Static files carry `Content-Security-Policy` (`default-src 'self'`, no framing), `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: no-referrer`; paths are resolved and confined to the web directory.
+- The address with the token is printed to the daemon's output (journal when run as a service); treat that log as
+  sensitive, like the token file.
 
 ## Driver
 

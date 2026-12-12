@@ -14,7 +14,7 @@
 |---|---|
 | `sysfs.py` | Locates `nitro_sense/fan_speed`, the driver's hwmon and `coretemp`; reads temperatures; writes `CPU,GPU`. The root path is configurable, so it is testable without hardware. Raises `DriverNotLoaded` when the module is absent. |
 | `safety.py` | `FanController`: the single write path (`set_fans`), validates 0-100, applies the limits, `restore_auto`, `watchdog_tick`, exit handlers. Tracks the **requested** state. |
-| `server.py` | `ThreadingHTTPServer` on loopback; `GET /api/status`, `POST /api/fan`, `POST /api/auto`; token and `Host` check; watchdog thread. |
+| `server.py` | `ThreadingHTTPServer` on loopback; `GET /api/status`, `POST /api/fan`, `POST /api/auto`; token, `Host` and `Origin` checks; serves the built web UI (`web/dist`) with strict headers; watchdog thread. |
 | `config.py` | Options from an optional TOML file (`limit_c`, `hard_limit_c`, `sustain_ticks`, `hot_action`, `port`, `poll_interval`, `token_file`, `sysfs_root`). |
 | `i18n.py` | English/Portuguese message catalog (`FANFORGE_LANG`, then the locale). |
 | `__main__.py` | CLI: `status`, `set`, `auto`, `serve`. Exit codes: 0 ok, 1 invalid input, 2 safety limit, 3 driver not loaded, 4 permission denied. |
@@ -30,7 +30,7 @@ POST /api/auto    {}                    (header X-FanForge-Token)  -> status
 
 Errors are JSON: `{"error": "<code>", "message": "<localized text>"}`. Codes: `invalid_host`,
 `invalid_token` (403), `invalid_input` (400), `too_hot` (409, blocked by the temperature limit),
-`driver_not_loaded` (503), `not_found` (404). A UI should translate by `error`, not by `message`.
+`invalid_origin` (403), `driver_not_loaded` (503), `not_found` (404). A UI should translate by `error`, not by `message`.
 There is deliberately **no RPM field**.
 
 ## Safety flow

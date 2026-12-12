@@ -28,7 +28,7 @@ AN515-54, Zorin OS 18, kernel 7.0.
 
 ```bash
 cd daemon
-PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 33 tests, no hardware needed
+PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # 41 tests, no hardware needed
 python3 -m fanforge status                                    # real read (no root)
 python3 -m fanforge --sysfs-root /fake/path status            # against a fake sysfs
 bash -n ../experiments/fan-speed-test.sh                      # syntax of the test scripts
@@ -41,6 +41,7 @@ FANFORGE_LANG=pt python3 -m fanforge status                   # Portuguese messa
 - `safety.py`: `FanController`: 0-100 validation, limits, `restore_auto`, watchdog, exit handlers.
 - `server.py`: local HTTP (`/api/status`, `/api/fan`, `/api/auto`), token, Host check, stable error codes.
 - `config.py`: optional TOML. `i18n.py`: en/pt catalog. `__main__.py`: CLI.
+- `web/`: Vue 3 + Vite + Tailwind panel, served by the daemon from `web/dist`. Build: `cd web && npm install --ignore-scripts && npm run build`. The token travels only in the URL fragment printed by `fanforge serve`; never add an endpoint that returns it.
 - `tests/`: `unittest` plus `fakesys.py` (a fake sysfs tree). Catalog parity is tested.
 
 ## Conventions

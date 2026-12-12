@@ -34,7 +34,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 ## Current state (v0.1)
 
-- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 33 tests pass without hardware.
+- Daemon: `sysfs`, `safety`, `server`, `config`, `i18n`, CLI. 41 tests pass without hardware. The Vue panel exists in `web/` and is served by the daemon.
 - Hardware validated: see `EXPERIMENTS.md`.
 - Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
   `backup/with-docs` holds the earlier history and can be deleted.
@@ -67,7 +67,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 
 1. Validate `hot_action=max` on real hardware and decide whether it should become the default (`ROADMAP.md`, phase 2).
 2. Calibrate at light/idle load only, or compare the same load on Windows/NitroSense.
-3. Scaffold the Vue UI against `/api/status` (English with Portuguese translation, translating by error `code`).
+3. Panel extras: GPU/CPU load, presets after calibration (the basic panel is done).
 4. systemd service plus loading the driver at boot without an aggressive blacklist (DKMS or a minimal `modprobe.d`).
 5. Investigate `platform_profile` and `battery_limiter`.
 6. PR to Linuwu-Sense adding the AN515-54 (`PR-UPSTREAM.md`).

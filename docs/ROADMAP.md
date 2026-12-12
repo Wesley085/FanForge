@@ -31,11 +31,13 @@ Legend: [x] done, [ ] pending, (?) open decision
 - [ ] Investigate `platform_profile` (I/O error when reading) and `battery_limiter`
 
 ## Phase 3 - Web interface (Vue + Tailwind)
-- [ ] Scaffold in `web/` (Vite), English UI with Portuguese translation
-- [ ] Dashboard: temperatures (coretemp + driver), CPU/GPU (`nvidia-smi`, `/proc`), load, current mode
-- [ ] Controls: Auto / Quiet / Max / manual slider (with confirmation near the limit)
-- (?) How the UI gets the token without exposing it to the browser (options: the daemon serves the UI and injects
-  the token into a session; an `HttpOnly` cookie after a local handshake; a Unix socket plus a proxy)
+- [x] Scaffold in `web/` (Vite), English UI with Portuguese translation
+- [x] Panel: temperatures (coretemp + driver), limits, current mode, short history
+- [x] Controls: Automatic, Maximum, manual sliders; read-only without a token
+- [x] Token handling: URL fragment printed by `fanforge serve`, never served; Origin check on writes
+- [ ] Dashboard extras: CPU/GPU load (`nvidia-smi`, `/proc`), GPU temperature
+- [ ] Presets (Quiet, Balanced): needs calibration first
+- [ ] Confirmation when a manual speed is requested close to the limit
 
 ## Phase 4 - Installation
 - [ ] systemd service (`packaging/fanforge.service.example` -> a real unit) running the daemon

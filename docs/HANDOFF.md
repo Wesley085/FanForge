@@ -39,8 +39,10 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 - Repository: `git@github.com:Wesley085/FanForge.git` (**private**), branch `main`. A local-only branch
   `backup/with-docs` holds the earlier history and can be deleted.
 - Done and verified on the AN515-54: daemon, `hot_action`, the Vue panel, the systemd service (including `kill -9`
-  handing the fans back to automatic).
-- Done but only tested without root: the driver-at-boot setup (DKMS + `fanforge-driver` swap with rollback).
+  handing the fans back to automatic), and the driver at boot (DKMS build, swap, and a reboot with both services
+  enabled coming up by themselves).
+- Only tested with a fake `modprobe`, not on the machine: the rollback to `acer_wmi` on a failed load, and a kernel
+  update rebuilding the module through DKMS.
 - Not done: calibrated curves, a `.deb` package, the upstream PR to Linuwu-Sense, Portuguese docs, a TTL for manual speeds.
 
 ## Reproducing the test environment
@@ -70,7 +72,7 @@ patches (fan control in progress, model by model), predator-blue and AcerLinuxMa
 1. Validate `hot_action=max` on real hardware and decide whether it should become the default (`ROADMAP.md`, phase 2).
 2. Calibrate at light/idle load only, or compare the same load on Windows/NitroSense.
 3. Panel extras: GPU/CPU load, presets after calibration (the basic panel is done).
-4. Verify the driver-at-boot setup on the real machine (it exists and is tested without root).
+4. Exercise the driver rollback and a kernel update through DKMS on the real machine (the boot itself is verified).
 5. Investigate `platform_profile` and `battery_limiter`.
 6. PR to Linuwu-Sense adding the AN515-54 (`PR-UPSTREAM.md`).
 7. Ask for reports from other models (`CONTRIBUTING.md`).

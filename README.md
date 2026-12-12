@@ -35,7 +35,7 @@ third-party) through sysfs:
 | Feature | State |
 |---|---|
 | Load the driver on the AN515-54 | Works (with `nitro_v4=1`) |
-| Driver at boot (DKMS, rolls back to `acer_wmi` on failure) | Installed and the swap verified; a full reboot with both services enabled is still to be confirmed |
+| Driver at boot (DKMS, rolls back to `acer_wmi` on failure) | Works (verified on the AN515-54: both services come up by themselves after a reboot); a kernel update rebuilding the module is still to be confirmed |
 | Automatic / intermediate / maximum fan speed | Works (40, 60, 80, 100 % verified by ear) |
 | Return to automatic | Works (an explicit `0,0` must be sent; also done when the service stops or is killed) |
 | Temperature readings | Works (`coretemp` as reference, plus the driver's sensors) |

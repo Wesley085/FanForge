@@ -41,9 +41,10 @@ Legend: [x] done, [ ] pending, (?) open decision
 
 ## Phase 4 - Installation
 - [x] systemd service: `packaging/fanforge.service` plus `install.sh`/`uninstall.sh` (see `INSTALL.md`); hardened, hands the fans back to automatic on stop, token kept out of the journal (`fanforge url`)
-- [ ] Verify the service on the real machine (start, stop, kill -9, reboot with and without the driver)
+- [x] Verify the service on the real machine (start, stop, kill -9, reboot with the driver at boot)
 - [x] Loading the driver at boot: DKMS plus `fanforge-driver.service` (swap with rollback to `acer_wmi`, no global blacklist); see `DRIVER.md`
-- [ ] Verify the driver setup on the real machine (swap, forced failure, reboot, a kernel update rebuilding via DKMS)
+- [x] Verify the driver setup on the real machine: DKMS build and signing, swap, reboot with both services enabled
+- [ ] Still unverified on the real machine: a forced failure exercising the rollback, and a kernel update rebuilding via DKMS
 - [ ] `.deb` package / install script / AUR
 - [ ] Run without root (group plus tmpfiles/udev)
 

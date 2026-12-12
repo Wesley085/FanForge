@@ -35,7 +35,7 @@ pelo sysfs:
 | Recurso | Estado |
 |---|---|
 | Carregar o driver no AN515-54 | Funciona (com `nitro_v4=1`) |
-| Driver no boot (DKMS, volta ao `acer_wmi` se falhar) | Instalado e a troca verificada; falta confirmar um reboot completo com os dois serviços ativados |
+| Driver no boot (DKMS, volta ao `acer_wmi` se falhar) | Funciona (verificado no AN515-54: os dois serviços sobem sozinhos após um reboot); falta confirmar a recompilação do módulo numa atualização de kernel |
 | Fan em automático / intermediário / máximo | Funciona (40, 60, 80 e 100 % confirmados de ouvido) |
 | Voltar ao automático | Funciona (é preciso enviar `0,0` explícito; também é feito quando o serviço para ou é morto) |
 | Leitura de temperatura | Funciona (`coretemp` como referência, mais os sensores do driver) |

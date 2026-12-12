@@ -1,13 +1,15 @@
-"""API HTTP local (somente 127.0.0.1) usada pela interface web.
+"""Local HTTP API (127.0.0.1 only) used by the web interface.
 
 Endpoints:
-  GET  /api/status            -> temperaturas, valor pedido, limite, versão do driver
-  POST /api/fan {"cpu","gpu"} -> define velocidades (exige token)
-  POST /api/auto              -> volta ao automático (exige token)
+  GET  /api/status            -> temperatures, requested speed, limits, driver version
+  POST /api/fan {"cpu","gpu"} -> set speeds (requires token)
+  POST /api/auto              -> back to automatic (requires token)
 
-Proteções: bind só em loopback, checagem do cabeçalho Host (contra DNS
-rebinding) e token em `X-FanForge-Token` para qualquer escrita (contra CSRF
-de páginas abertas no navegador). Ver docs/SEGURANCA.md.
+Protections: loopback-only bind, Host header check (against DNS rebinding) and a
+token in `X-FanForge-Token` for every write (against CSRF from pages open in the
+browser). See docs/SECURITY.md.
+
+Errors are JSON: {"error": "<stable_code>", "message": "<localized text>"}.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .i18n import t
 from .safety import FanController, SafetyError
 from .sysfs import DriverNotLoaded
 
@@ -34,7 +37,7 @@ def make_token(token_file: str | None) -> str:
 
 
 def status_payload(ctl: FanController) -> dict:
-    ctl.sysfs.feature_dir()  # lança DriverNotLoaded se o módulo não está carregado
+    ctl.sysfs.feature_dir()  # raises DriverNotLoaded when the module is absent
     temps = ctl.sysfs.read_temps()
     return {
         "coretemp_pkg": temps.coretemp_pkg,
@@ -44,7 +47,7 @@ def status_payload(ctl: FanController) -> dict:
         "limit_c": ctl.limit_c,
         "hard_limit_c": ctl.hard_limit_c,
         "driver_version": ctl.sysfs.driver_version(),
-        # RPM é falso neste modelo (docs/EXPERIMENTOS.md): propositalmente ausente.
+        # RPM is fake on the AN515-54 (see the experiment notes): deliberately absent.
     }
 
 
@@ -52,12 +55,12 @@ def build_server(
     ctl: FanController, token: str, host: str = "127.0.0.1", port: int = 8765
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "::1", "localhost"):
-        raise ValueError("o servidor só pode escutar em loopback")
+        raise ValueError("the server may only listen on loopback")
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fanforge"
 
-        def log_message(self, *_args) -> None:  # silencioso
+        def log_message(self, *_args) -> None:  # quiet
             pass
 
         def _allowed_host(self) -> bool:
@@ -73,25 +76,28 @@ def build_server(
             self.end_headers()
             self.wfile.write(data)
 
+        def _error(self, http_code: int, code: str, message: str | None = None) -> None:
+            self._send(http_code, {"error": code, "message": message or t(code)})
+
         def _authorized(self) -> bool:
             sent = self.headers.get("X-FanForge-Token") or ""
             return hmac.compare_digest(sent, token)
 
         def do_GET(self) -> None:
             if not self._allowed_host():
-                return self._send(403, {"error": "host inválido"})
+                return self._error(403, "invalid_host")
             if self.path == "/api/status":
                 try:
                     return self._send(200, status_payload(ctl))
                 except DriverNotLoaded as e:
-                    return self._send(503, {"error": str(e)})
-            self._send(404, {"error": "não encontrado"})
+                    return self._error(503, "driver_not_loaded", str(e))
+            self._error(404, "not_found")
 
         def do_POST(self) -> None:
             if not self._allowed_host():
-                return self._send(403, {"error": "host inválido"})
+                return self._error(403, "invalid_host")
             if not self._authorized():
-                return self._send(403, {"error": "token inválido"})
+                return self._error(403, "invalid_token")
             try:
                 if self.path == "/api/auto":
                     ctl.restore_auto()
@@ -101,18 +107,20 @@ def build_server(
                     body = json.loads(self.rfile.read(n) or b"{}")
                     ctl.set_fans(body.get("cpu"), body.get("gpu"))
                     return self._send(200, status_payload(ctl))
-                return self._send(404, {"error": "não encontrado"})
+                return self._error(404, "not_found")
             except (ValueError, json.JSONDecodeError) as e:
-                self._send(400, {"error": str(e)})
+                self._error(400, "invalid_input", str(e))
             except SafetyError as e:
-                self._send(409, {"error": str(e)})
+                self._error(409, "too_hot", str(e))
             except DriverNotLoaded as e:
-                self._send(503, {"error": str(e)})
+                self._error(503, "driver_not_loaded", str(e))
 
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def start_watchdog(ctl: FanController, interval: float, stop: threading.Event) -> threading.Thread:
+def start_watchdog(
+    ctl: FanController, interval: float, stop: threading.Event
+) -> threading.Thread:
     def loop() -> None:
         while not stop.wait(interval):
             try:
@@ -120,6 +128,6 @@ def start_watchdog(ctl: FanController, interval: float, stop: threading.Event) -
             except Exception:
                 pass
 
-    t = threading.Thread(target=loop, name="fanforge-watchdog", daemon=True)
-    t.start()
-    return t
+    th = threading.Thread(target=loop, name="fanforge-watchdog", daemon=True)
+    th.start()
+    return th

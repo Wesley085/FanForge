@@ -1,0 +1,152 @@
+# FanForge
+
+Fan control and monitoring for **Acer Nitro** laptops on Linux — an open-source alternative to NitroSense.
+
+English | [Português (pt-BR)](README.pt-BR.md)
+
+> **Status: experimental (v0.1).** Validated on a single model, the **Nitro AN515-54**
+> (Zorin OS 18, kernel 7.0). Use at your own risk.
+
+## Why
+
+Linux has no NitroSense. On many Nitro laptops the fans are left to the BIOS's automatic
+mode, and there is no way to see thermals or change fan behavior without rebooting into Windows.
+
+## How it works
+
+FanForge is **not a kernel driver and not a fork**. It is a separate program that talks to the
+community [Linuwu-Sense](https://github.com/PXDiv/Div-Linuwu-Sense) kernel module (GPL-3.0,
+third-party) through sysfs:
+
+```
+ web UI (Vue, planned) --HTTP 127.0.0.1--> Python daemon --sysfs--> Linuwu-Sense --WMI--> BIOS/EC
+```
+
+- `daemon/` — reads sensors, enforces safety rules and controls the fans. Python 3.11+, standard library only.
+- `web/` — local web interface (planned).
+- The kernel module is installed separately. FanForge does not use its `make install`.
+
+## Status
+
+| Feature | State |
+|---|---|
+| Load the driver on the AN515-54 | Works (with `nitro_v4=1`) |
+| Automatic / intermediate / maximum fan speed | Works (40, 60, 80, 100 % verified by ear) |
+| Return to automatic | Works (an explicit `0,0` must be sent) |
+| Temperature readings | Works (`coretemp` as reference, plus the driver's sensors) |
+| Fan RPM | Not usable: the driver's value is fake on this model |
+| Web dashboard, fan curves, systemd service | Planned |
+
+## Requirements
+
+- An Acer Nitro laptop supported by Linuwu-Sense (see [Supported hardware](#supported-hardware))
+- Linux with kernel headers installed, and Secure Boot disabled (or a signed module)
+- Python 3.11 or newer
+- Root, for writing fan speeds (reading is unprivileged)
+
+## Installation
+
+FanForge needs the Linuwu-Sense module loaded. Build it without installing and load it for the
+current session only:
+
+```bash
+git clone https://github.com/PXDiv/Div-Linuwu-Sense ~/src/Div-Linuwu-Sense
+cd ~/src/Div-Linuwu-Sense
+git checkout a02ef398ea04c6a478a590e727683f831e6e08d8   # the commit FanForge was tested with
+make all                                                # build only, do NOT run `make install`
+
+sudo rmmod acer_wmi
+sudo insmod src/linuwu_sense.ko nitro_v4=1
+```
+
+To undo it at any time:
+
+```bash
+sudo rmmod linuwu_sense && sudo modprobe acer_wmi
+```
+
+Read the driver's source before loading it: it is third-party kernel code that calls low-level
+WMI methods. `make install` adds a permanent `blacklist acer_wmi`, a systemd unit and a group,
+which is why it is avoided here.
+
+## Usage
+
+```bash
+cd daemon
+python3 -m fanforge status                       # temperatures and state (read-only, no root)
+sudo python3 -m fanforge set 60 60 --for 30      # 60 % for 30 s, then back to automatic
+sudo python3 -m fanforge auto                    # force automatic mode
+sudo python3 -m fanforge serve                   # local API on 127.0.0.1:8765
+```
+
+> A manual speed is stored in the **firmware** and survives unloading the module. Prefer
+> `--for N`, and always finish with `auto`. The daemon (`serve`) restores automatic mode by
+> itself on start and on exit.
+
+Messages are in English by default and in Portuguese when `FANFORGE_LANG=pt` (or the system
+locale is `pt_*`).
+
+### API
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/status` | temperatures, requested speed, limits, driver version |
+| `POST` | `/api/fan` | `{"cpu": 0-100, "gpu": 0-100}`; requires the token |
+| `POST` | `/api/auto` | back to automatic; requires the token |
+
+Writes require the `X-FanForge-Token` header (the token is written to `/run/fanforge/token`
+with mode `0600`). Errors are JSON: `{"error": "<code>", "message": "<text>"}`.
+
+## Safety
+
+- The CPU temperature comes in short bursts (turbo): single-sample spikes to ~90 °C are normal
+  even when idle. Limits therefore use a **median of 3 readings**, and the watchdog needs the
+  temperature to stay above the limit for ~6 s.
+- Above **80 °C** (stable) manual speeds are refused and the fans return to automatic;
+  above **95 °C** it intervenes immediately. Both are configurable.
+- Automatic (`0,0`) is always allowed and is sent explicitly on start and on exit.
+- The API listens on loopback only, validates the `Host` header and requires a token for writes.
+- Never trust the RPM or the value read back from `fan_speed` on this model.
+
+## Supported hardware
+
+| Model | Status |
+|---|---|
+| Acer Nitro AN515-54 | Tested: fan control and temperatures work |
+| Other Nitro / Predator models | Unknown. Reports are welcome |
+
+If you try FanForge on another model, please open an issue with the model name
+(`cat /sys/class/dmi/id/product_name`), BIOS version, kernel, whether `nitro_sense/` appeared,
+and what you heard when setting `100,100`, `60,60` and `0,0`.
+
+## Development
+
+```bash
+cd daemon
+PYTHONPATH=.:tests python3 -m unittest discover -s tests -v   # runs without hardware
+```
+
+Tests use a fake sysfs tree in a temporary directory (`tests/fakesys.py`).
+
+```
+daemon/fanforge/   sysfs access, safety rules, HTTP API, CLI, config, i18n
+daemon/tests/      unit tests with a fake sysfs
+experiments/       fan-speed and stress test scripts, and the recorded runs
+packaging/         example systemd unit and modprobe config (not installed)
+web/               planned Vue interface
+```
+
+The scripts in `experiments/` change fan speeds and (for the stress test) load the CPU. Read the
+header of each script before running it. The `.log` files from the first runs are the raw,
+unedited output and are in Portuguese.
+
+## Disclaimer
+
+FanForge is an independent, unofficial project with no affiliation with Acer. "Acer", "Nitro",
+"NitroSense" and "Predator" are trademarks of their respective owners and are used only to
+indicate compatibility. The project contains no code, images or other material from Acer.
+Use it at your own risk.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

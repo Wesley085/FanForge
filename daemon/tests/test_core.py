@@ -230,3 +230,91 @@ class ServerTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaticServerTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.web = Path(self._tmp.name) / "dist"
+        (self.web / "assets").mkdir(parents=True)
+        (self.web / "index.html").write_text("<!doctype html><title>ui</title>")
+        (self.web / "assets" / "app.js").write_text("console.log(1)")
+        (Path(self._tmp.name) / "secret.txt").write_text("nope")
+        self.srv = build_server(self.ctl, "tok", port=0, web_dir=self.web)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def get(self, path):
+        import http.client
+
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.request("GET", path)
+        r = c.getresponse()
+        return r.status, dict(r.getheaders()), r.read()
+
+    def test_serves_index_with_strict_headers(self):
+        code, h, body = self.get("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"<title>ui</title>", body)
+        self.assertIn("default-src 'self'", h["Content-Security-Policy"])
+        self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(h["Referrer-Policy"], "no-referrer")
+
+    def test_serves_assets_with_mime(self):
+        code, h, _ = self.get("/assets/app.js")
+        self.assertEqual(code, 200)
+        self.assertTrue(h["Content-Type"].startswith("text/javascript"))
+
+    def test_unknown_route_falls_back_to_app_but_missing_file_is_404(self):
+        self.assertEqual(self.get("/settings")[0], 200)
+        self.assertEqual(self.get("/assets/missing.js")[0], 404)
+
+    def test_path_traversal_is_blocked(self):
+        import socket
+
+        for raw in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
+            s = socket.create_connection(("127.0.0.1", self.port))
+            s.sendall(f"GET {raw} HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n".encode())
+            data = b""
+            while chunk := s.recv(4096):
+                data += chunk
+            s.close()
+            self.assertNotIn(b"nope", data, raw)
+
+    def test_api_unknown_path_is_json_404(self):
+        code, _, body = self.get("/api/nothing")
+        self.assertEqual(code, 404)
+        self.assertEqual(json.loads(body)["error"], "not_found")
+
+    def test_cross_origin_write_is_refused_even_with_token(self):
+        r = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/auto", data=b"{}", method="POST"
+        )
+        r.add_header("X-FanForge-Token", "tok")
+        r.add_header("Origin", "http://evil.example")
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(r)
+        self.assertEqual(cm.exception.code, 403)
+        self.assertEqual(json.load(cm.exception)["error"], "invalid_origin")
+
+    def test_same_origin_write_is_accepted(self):
+        r = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/auto", data=b"{}", method="POST"
+        )
+        r.add_header("X-FanForge-Token", "tok")
+        r.add_header("Origin", f"http://127.0.0.1:{self.port}")
+        with urllib.request.urlopen(r) as resp:
+            self.assertEqual(resp.status, 200)
+
+    def test_no_web_dir_means_404_for_pages(self):
+        srv = build_server(self.ctl, "tok", port=0)
+        self.addCleanup(srv.server_close)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        import http.client
+
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1])
+        c.request("GET", "/")
+        self.assertEqual(c.getresponse().status, 404)
